@@ -138,3 +138,81 @@ test('datos de ejemplo se procesan sin errores', () => {
   assert.equal(r.avisos.length, 0);
   assert.ok(r.resumen.valorTotal > 0);
 });
+
+// ---------- Formatos por cabecera: común y Quantfury ----------
+
+const CAB_COMUN = ['fecha_utc', 'instrumento', 'isin', 'divisa', 'operacion', 'cantidad', 'precio', 'importe_divisa', 'comision'];
+const CAB_QF = ['fecha_utc', 'id_posicion', 'estado_posicion', 'instrumento', 'divisa', 'operacion', 'cantidad', 'precio',
+  'importe_divisa', 'importe_usd', 'pnl_realizado_divisa', 'pnl_realizado_usd'];
+
+test('formato común: cabeceras en otro orden y número de fila', () => {
+  const r = C.normalizarFilas([
+    ['isin', 'operacion', 'fecha_utc', 'cantidad', 'precio', 'divisa', 'instrumento'],
+    ['IE00B4L5Y983', 'Compra', '2026-01-01', 2, 10, 'EUR', 'MSCI World'],
+    ['IE00B4L5Y983', 'Regalo', '2026-01-02', 2, 10, 'EUR', 'MSCI World'],
+  ]);
+  assert.equal(r.transacciones.length, 1);
+  assert.equal(r.transacciones[0].activo, 'MSCI World');
+  assert.equal(r.transacciones[0].importe, 20);
+  assert.equal(r.errores[0].fila, 3); // la cabecera es la fila 1
+});
+
+test('Quantfury: operaciones con paréntesis y hora; la clave es el instrumento', () => {
+  const r = C.normalizarFilas([CAB_QF,
+    ['2025-10-23 9:05', 108, 'Cerrada', 'NKE', 'USD', 'Compra (apertura)', '143.885', '69.50', '10.00', '10.00', '', ''],
+    ['2025-10-23 14:31', 108, 'Cerrada', 'NKE', 'USD', 'Venta (cierre)', '143.885', '68.80', '10.00', '10.00', '-0.10', '-0.10'],
+  ]);
+  assert.equal(r.errores.length, 0);
+  const [c, v] = r.transacciones;
+  assert.equal(c.tipo, 'Compra'); assert.equal(v.tipo, 'Venta');
+  assert.equal(c.isin, 'NKE');
+  assert.equal(c.hora, '09:05');
+  cerca(c.cantidad, 0.143885);          // "143.885" dañado -> 0,143885
+  cerca(v.importe, 9.90);               // venta: importe (coste) + pnl = lo cobrado
+  const pos = C.calcularPosiciones(r.transacciones, {}).posiciones[0];
+  cerca(pos.realizado, -0.10);          // coincide con el pnl de Quantfury
+  assert.equal(pos.abierta, false);
+});
+
+test('Quantfury: precio convertido en fecha por Sheets se deduce del importe', () => {
+  const r = C.normalizarFilas([CAB_QF,
+    ['2026-09-08 15:57', 33, 'Cerrada', 'TME', 'USD', 'Compra (apertura)', '18.541.409', '46.273,00 €', '150.00', '150.00', '', ''],
+  ]);
+  cerca(r.transacciones[0].cantidad, 18.541409);
+  cerca(r.transacciones[0].precio, 150 / 18.541409);
+});
+
+test('Quantfury: cripto con 8 decimales', () => {
+  const r = C.normalizarFilas([CAB_QF,
+    ['2025-10-16 9:34', 110, 'Cerrada', 'BTC/USDT', 'USDT', 'Compra (apertura)', '9.063', '110339.01', '10.00', '10.00', '', ''],
+  ]);
+  cerca(r.transacciones[0].cantidad, 0.00009063);
+});
+
+test('cantidades correctas no se tocan ni generan avisos', () => {
+  const r = C.normalizarFilas([CAB_COMUN, ['2026-01-01', 'X', 'X1', 'EUR', 'Compra', '1.000', 12, 12, 0]]);
+  assert.equal(r.avisos.length, 0);
+  cerca(r.transacciones[0].cantidad, 1);
+});
+
+test('varias divisas: conversión a USD con el cambio implícito de importe_usd', () => {
+  const r = C.normalizarFilas([CAB_QF,
+    ['2026-01-01 10:00', 1, 'Abierta', 'AAA', 'USD', 'Compra (apertura)', '1.000.000', '100.00', '100.00', '100.00', '', ''],
+    ['2026-01-01 10:00', 2, 'Abierta', 'BBB', 'EUR', 'Compra (apertura)', '1.000.000', '100.00', '100.00', '125.00', '', ''],
+  ]);
+  const calc = C.calcularPosiciones(r.transacciones, { AAA: { precio: 110 }, BBB: { precio: 110 } });
+  assert.equal(calc.resumen.moneda, 'USD');
+  cerca(calc.resumen.capitalInvertido, 225);
+  cerca(calc.resumen.valorTotal, 110 + 110 * 1.25);
+  const serie = C.serieCapital(r.transacciones, calc.resumen.tasas);
+  cerca(serie[0].capital, 225);
+});
+
+test('precios: cabeceras y doble indexación por isin e instrumento', () => {
+  const { precios } = C.normalizarPrecios([
+    ['instrumento', 'ticker', 'precio_actual', 'fecha_precio'], ['NKE', 'NKE', 70.5, '']]);
+  assert.equal(precios.NKE.precio, 70.5);
+  const p2 = C.normalizarPrecios([['isin', 'instrumento', 'precio_actual'], ['ie1', 'Fondo', 5]]).precios;
+  assert.equal(p2.IE1.precio, 5);
+  assert.equal(p2.FONDO.precio, 5);
+});

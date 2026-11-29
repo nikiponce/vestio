@@ -1,8 +1,16 @@
-/* Cálculos de cartera (coste medio ponderado). Funciona en navegador y en Node (tests). */
+/* Cálculos de cartera (coste medio ponderado). Funciona en navegador y en Node (tests).
+
+   Formatos de entrada (se detectan por las cabeceras de la fila 1, no por la posición):
+   - Común:     fecha_utc, instrumento, isin, divisa, operacion, cantidad, precio, importe_divisa, comision
+   - Quantfury: fecha_utc, id_posicion, estado_posicion, instrumento, divisa, operacion, cantidad, precio,
+                importe_divisa, importe_usd, pnl_realizado_divisa, pnl_realizado_usd
+   - Antiguo:   Fecha, Tipo, Activo, ISIN, Cantidad, Precio, Importe, Comisión, Moneda (también sin cabecera)
+   La clave de cada posición es isin || instrumento (se guarda en t.isin). */
 (function (root) {
   'use strict';
 
   const EPS = 1e-9;
+  const TOL = 0.03; // tolerancia al comprobar cantidad × precio ≈ importe
 
   /** Parseo defensivo de números: 1234.5, "1.234,56", "1,234.56", "12,5 €". */
   function num(v) {
@@ -24,82 +32,208 @@
     return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
   }
 
-  /** Devuelve 'AAAA-MM-DD' o null. Acepta ISO, dd/mm/aaaa y número de serie de Sheets. */
+  /** Devuelve 'AAAA-MM-DD' o null. Acepta ISO (con hora opcional), dd/mm/aaaa y número de serie de Sheets. */
   function fecha(v) {
     if (typeof v === 'number' && isFinite(v)) {
-      return new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000).toISOString().slice(0, 10);
+      return new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000).toISOString().slice(0, 10);
     }
     const s = String(v == null ? '' : v).trim();
     let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
     if (m && fechaValida(+m[1], +m[2], +m[3])) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
-    m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+    m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);
     if (m && fechaValida(+m[3], +m[2], +m[1])) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
     return null;
   }
 
+  /** 'HH:MM' si la fecha trae hora, si no '00:00'. */
+  function hora(v) {
+    const m = String(v == null ? '' : v).match(/[ T](\d{1,2}):(\d{2})/);
+    return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '00:00';
+  }
+
+  /** Acepta "Compra", "Venta", "Compra (apertura)", "Compra (adición)", "Venta (cierre)", "Venta (reducción)", buy/sell. */
   function tipo(v) {
     const s = String(v == null ? '' : v).trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    if (s === 'compra' || s === 'buy') return 'Compra';
-    if (s === 'venta' || s === 'sell') return 'Venta';
+    if (/^(compra|buy)\b/.test(s)) return 'Compra';
+    if (/^(venta|sell)\b/.test(s)) return 'Venta';
     return null;
   }
 
+  // ---------- Cabeceras ----------
+
+  function limpiar(h) {
+    return String(h == null ? '' : h).trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  }
+
+  const ALIAS_TR = {
+    fecha: ['fecha', 'fecha_utc'], tipo: ['tipo', 'operacion'], activo: ['activo', 'nombre'],
+    instrumento: ['instrumento'], isin: ['isin'], cantidad: ['cantidad'], precio: ['precio'],
+    importe: ['importe', 'importe_divisa'], comision: ['comision', 'comisiones'], moneda: ['moneda', 'divisa'],
+    importe_usd: ['importe_usd'], pnl: ['pnl_realizado_divisa'],
+  };
+  const ALIAS_PR = {
+    isin: ['isin'], instrumento: ['instrumento'], ticker: ['ticker'],
+    precio: ['precio_actual', 'precio'], fecha: ['fecha_precio', 'fecha'],
+  };
+  // Orden de columnas del formato antiguo, para hojas sin cabecera
+  const LEGACY_TR = { fecha: 0, tipo: 1, activo: 2, isin: 3, cantidad: 4, precio: 5, importe: 6, comision: 7, moneda: 8 };
+  const LEGACY_PR = { isin: 0, ticker: 1, precio: 2, fecha: 3 };
+
+  function mapaCabecera(fila, alias) {
+    if (!fila) return null;
+    const hs = fila.map(limpiar);
+    const idx = {};
+    let n = 0;
+    for (const [campo, nombres] of Object.entries(alias)) {
+      const i = hs.findIndex(h => nombres.includes(h));
+      if (i > -1) { idx[campo] = i; n++; }
+    }
+    return n >= 3 ? idx : null;
+  }
+
+  // ---------- Reparación de números dañados por la configuración regional ----------
+
+  function cuadra(q, p, ref) {
+    return q > 0 && p > 0 && ref > 0 && Math.abs(q * p - ref) / ref <= TOL;
+  }
+
+  function candidatosCantidad(raw) {
+    const out = [];
+    const n = num(raw);
+    if (!isNaN(n)) out.push(Math.abs(n));
+    const s = String(raw == null ? '' : raw).trim();
+    if (/^\d{1,3}(\.\d{3})+$/.test(s)) { // "1.040.763": puntos de millar donde había decimales
+      const d = Number(s.replace(/\./g, ''));
+      for (let k = 0; k <= 9; k++) out.push(d / 10 ** k);
+    }
+    return out;
+  }
+
+  /** Busca la lectura de cantidad y precio cuyo producto cuadra con `ref`. Devuelve null si no hay ninguna. */
+  function reparar(qRaw, pRaw, ref, decimales) {
+    if (!(ref > 0)) return null;
+    const p0 = num(pRaw);
+    const qs = candidatosCantidad(qRaw);
+    if (!isNaN(p0)) {
+      for (let j = 0; j <= 4; j++) { // primero el precio tal cual, luego dividido entre 10, 100…
+        const p = p0 / 10 ** j;
+        let mejor = null;
+        for (const q of qs) {
+          if (!cuadra(q, p, ref)) continue;
+          const err = Math.abs(q * p - ref);
+          if (!mejor || err < mejor.err) mejor = { q, p, err };
+        }
+        if (mejor) return { q: mejor.q, p: mejor.p };
+      }
+    }
+    // Precio irrecuperable (p. ej. Sheets lo convirtió en una fecha): se fía de la cantidad y se deduce el precio.
+    // Solo si la cantidad trae el patrón de puntos de millar, y asumiendo `decimales` decimales (6 acciones, 8 cripto).
+    if (/^\d{1,3}(\.\d{3})+$/.test(String(qRaw == null ? '' : qRaw).trim())) {
+      const q = Number(String(qRaw).trim().replace(/\./g, '')) / 10 ** decimales;
+      if (q > 0) return { q, p: ref / q };
+    }
+    return null;
+  }
+
+  // ---------- Normalización de filas ----------
+
   /**
-   * Convierte filas crudas [Fecha, Tipo, Activo, ISIN, Cantidad, Precio, Importe, Comisión, Moneda]
-   * en transacciones válidas. Las inválidas se devuelven en `errores` sin romper el resto.
-   * `filaInicial` es el número de fila de la hoja de la primera fila (2 si hay cabecera).
+   * Convierte filas crudas en transacciones válidas. Si la primera fila es una cabecera conocida se usa para
+   * localizar las columnas; si no, se asume el orden del formato antiguo y la primera fila es la fila 2.
+   * Devuelve { transacciones, errores, avisos }. Las filas inválidas no rompen el resto.
    */
   function normalizarFilas(filas, filaInicial = 2) {
     const transacciones = [];
     const errores = [];
-    (filas || []).forEach((r, i) => {
-      const n = filaInicial + i;
-      if (!r || r.every(c => c === '' || c == null)) return;
-      const f = fecha(r[0]);
-      const t = tipo(r[1]);
-      const isin = String(r[3] == null ? '' : r[3]).trim().toUpperCase();
-      const q = Math.abs(num(r[4]));
-      const precio = num(r[5]);
-      let importe = num(r[6]);
-      let comision = num(r[7]);
-      const moneda = String(r[8] || 'EUR').trim().toUpperCase() || 'EUR';
+    const avisos = [];
+    filas = filas || [];
+    const cab = mapaCabecera(filas[0], ALIAS_TR);
+    const idx = cab || LEGACY_TR;
+    const desde = cab ? 1 : 0;
+    const base = cab ? 1 : filaInicial; // número de fila de la hoja = índice + base
+    const g = (r, campo) => (idx[campo] != null ? r[idx[campo]] : undefined);
+    let reparadas = 0;
+
+    for (let i = desde; i < filas.length; i++) {
+      const r = filas[i];
+      const n = i + base;
+      if (!r || r.every(c => c === '' || c == null)) continue;
+      const f = fecha(g(r, 'fecha'));
+      const t = tipo(g(r, 'tipo'));
+      const instrumento = String(g(r, 'instrumento') == null ? '' : g(r, 'instrumento')).trim();
+      const isinCol = String(g(r, 'isin') == null ? '' : g(r, 'isin')).trim();
+      const clave = (isinCol || instrumento).toUpperCase();
+      const activo = String(g(r, 'activo') || instrumento || isinCol).trim();
+      const moneda = String(g(r, 'moneda') || 'EUR').trim().toUpperCase() || 'EUR';
+      const pnl = num(g(r, 'pnl'));
+      const importeUsd = num(g(r, 'importe_usd'));
+      let q = Math.abs(num(g(r, 'cantidad')));
+      let precio = num(g(r, 'precio'));
+      let importeBruto = Math.abs(num(g(r, 'importe')));
+      let comision = num(g(r, 'comision'));
       let motivo = null;
       if (!f) motivo = 'fecha no válida';
-      else if (!t) motivo = 'tipo debe ser Compra o Venta';
-      else if (!isin) motivo = 'falta el ISIN';
-      else if (!(q > 0)) motivo = 'cantidad no válida';
-      else if (isNaN(importe) && isNaN(precio)) motivo = 'faltan precio e importe';
-      if (motivo) { errores.push({ fila: n, motivo }); return; }
-      if (isNaN(importe)) importe = q * precio;
-      importe = Math.abs(importe);
-      comision = isNaN(comision) ? 0 : Math.abs(comision);
+      else if (!t) motivo = 'tipo/operación debe ser Compra o Venta';
+      else if (!clave) motivo = 'falta el ISIN o el instrumento';
+      else if (isNaN(importeBruto) && isNaN(precio)) motivo = 'faltan precio e importe';
+      else if (isNaN(q) && isNaN(importeBruto)) motivo = 'cantidad no válida';
+      if (motivo) { errores.push({ fila: n, motivo }); continue; }
+
+      // En Quantfury el importe de una venta es el coste de lo vendido; lo cobrado es importe + pnl.
+      const esVentaConPnl = t === 'Venta' && !isNaN(pnl) && !isNaN(importeBruto);
+      const ref = esVentaConPnl ? importeBruto + pnl : importeBruto;
+
+      if (!isNaN(ref) && !cuadra(q, precio, ref)) {
+        const rep = reparar(g(r, 'cantidad'), g(r, 'precio'), ref, instrumento.includes('/') ? 8 : 6);
+        if (rep) { q = rep.q; precio = rep.p; reparadas++; }
+        else if (!isNaN(q) && !isNaN(precio)) avisos.push(`Fila ${n}: cantidad × precio no cuadra con el importe (${clave}). Se usa el importe.`);
+      }
+      const qVacia = String(g(r, 'cantidad') == null ? '' : g(r, 'cantidad')).trim() === '';
+      if (qVacia && !isNaN(ref) && precio > 0) q = ref / precio;
+      if (!(q > 0)) { errores.push({ fila: n, motivo: 'cantidad no válida' }); continue; }
+
+      const importe = !isNaN(ref) ? ref : q * precio;
       transacciones.push({
-        fila: n, fecha: f, tipo: t, activo: String(r[2] || isin).trim(), isin,
-        cantidad: q, precio: isNaN(precio) ? importe / q : precio, importe, comision, moneda,
+        fila: n, fecha: f, hora: hora(g(r, 'fecha')), tipo: t, activo, isin: clave, cantidad: q,
+        precio: precio > 0 ? precio : importe / q, importe, comision: isNaN(comision) ? 0 : Math.abs(comision), moneda,
+        importeBruto: isNaN(importeBruto) ? null : importeBruto, importeUsd: isNaN(importeUsd) ? null : Math.abs(importeUsd),
       });
-    });
-    return { transacciones, errores };
+    }
+    if (reparadas) avisos.unshift(`${reparadas} filas tenían cantidad/precio dañados por el formato numérico de la hoja; se han reconstruido a partir del importe.`);
+    return { transacciones, errores, avisos };
   }
 
-  /** Filas de Precios [ISIN, Ticker, Precio, Fecha] -> { ISIN: {ticker, precio, fecha} } */
+  /** Filas de Precios -> { clave: {ticker, precio, fecha} }. Se indexa por ISIN y/o instrumento. */
   function normalizarPrecios(filas) {
     const precios = {};
     const errores = [];
-    (filas || []).forEach((r, i) => {
-      if (!r || r.every(c => c === '' || c == null)) return;
-      const isin = String(r[0] == null ? '' : r[0]).trim().toUpperCase();
-      if (!isin) return;
-      const p = num(r[2]);
-      if (!(p >= 0)) { errores.push({ fila: i + 2, motivo: `precio no válido para ${isin} (${r[2] ?? 'vacío'})` }); return; }
-      precios[isin] = { ticker: String(r[1] || '').trim(), precio: p, fecha: r[3] ? fecha(r[3]) : null };
-    });
+    filas = filas || [];
+    const cab = mapaCabecera(filas[0], ALIAS_PR);
+    const idx = cab || LEGACY_PR;
+    const desde = cab ? 1 : 0;
+    const base = cab ? 1 : 2;
+    const g = (r, campo) => (idx[campo] != null ? r[idx[campo]] : undefined);
+    for (let i = desde; i < filas.length; i++) {
+      const r = filas[i];
+      if (!r || r.every(c => c === '' || c == null)) continue;
+      const claves = [g(r, 'isin'), g(r, 'instrumento')].map(v => String(v == null ? '' : v).trim().toUpperCase()).filter(Boolean);
+      if (!claves.length) continue;
+      const p = num(g(r, 'precio'));
+      if (!(p >= 0)) { errores.push({ fila: i + base, motivo: `precio no válido para ${claves[0]} (${g(r, 'precio') ?? 'vacío'})` }); continue; }
+      const pr = { ticker: String(g(r, 'ticker') || '').trim(), precio: p, fecha: g(r, 'fecha') ? fecha(g(r, 'fecha')) : null };
+      claves.forEach(c => { precios[c] = pr; });
+    }
     return { precios, errores };
   }
 
+  // ---------- Cálculo ----------
+
   function ordenar(transacciones) {
     return transacciones.slice().sort((a, b) =>
-      a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1
-        : (a.tipo === b.tipo ? a.fila - b.fila : a.tipo === 'Compra' ? -1 : 1));
+      a.fecha !== b.fecha ? (a.fecha < b.fecha ? -1 : 1)
+        : (a.hora || '') !== (b.hora || '') ? ((a.hora || '') < (b.hora || '') ? -1 : 1)
+          : a.tipo !== b.tipo ? (a.tipo === 'Compra' ? -1 : 1) : a.fila - b.fila);
   }
 
   /** Aplica una transacción al estado de una posición (coste medio ponderado). */
@@ -110,11 +244,11 @@
     } else {
       let q = t.cantidad;
       let factor = 1;
-      if (q > pos.cantidad + EPS) {
+      if (q > pos.cantidad * (1 + 1e-4) + 1e-5) {
         avisos.push(`Fila ${t.fila}: venta de ${t.cantidad} ${t.isin} supera la cantidad en cartera (${pos.cantidad}). Se ajusta.`);
         q = pos.cantidad;
         factor = t.cantidad > 0 ? q / t.cantidad : 0;
-      }
+      } else if (q > pos.cantidad) q = pos.cantidad; // diferencia de redondeo
       const medio = pos.cantidad > EPS ? pos.costeTotal / pos.cantidad : 0;
       pos.realizado += (t.importe - t.comision) * factor - medio * q;
       pos.costeTotal -= medio * q;
@@ -128,12 +262,43 @@
   }
 
   /**
-   * Devuelve { posiciones, resumen, avisos }.
+   * Moneda base y tipos de cambio. Si hay columna importe_usd (Quantfury) la base es USD y el cambio de cada
+   * divisa es el implícito en su última operación (importe_usd / importe_divisa). Sin esa columna y con varias
+   * monedas no se puede convertir: se avisa y se trata 1:1.
+   */
+  function calcularTasas(transacciones) {
+    const avisos = [];
+    const cuentas = {};
+    transacciones.forEach(t => { cuentas[t.moneda] = (cuentas[t.moneda] || 0) + 1; });
+    const monedas = Object.keys(cuentas).sort((a, b) => cuentas[b] - cuentas[a]);
+    const hayUsd = transacciones.some(t => t.importeUsd != null);
+    const base = hayUsd ? 'USD' : (monedas[0] || 'EUR');
+    const tasas = { [base]: 1 };
+    const ord = ordenar(transacciones);
+    const usadas = [];
+    for (const m of monedas) {
+      if (m === base) continue;
+      let t = null;
+      if (base === 'USD') for (let i = ord.length - 1; i >= 0; i--) {
+        const x = ord[i];
+        if (x.moneda === m && x.importeUsd > 0 && x.importeBruto > 0) { t = x; break; }
+      }
+      if (t) { tasas[m] = t.importeUsd / t.importeBruto; usadas.push(`${m} ${tasas[m].toFixed(4)}`); }
+      else { tasas[m] = 1; avisos.push(`Sin tipo de cambio de ${m} a ${base}: se trata 1:1.`); }
+    }
+    if (usadas.length) avisos.unshift(`Importes en ${base}. Cambio aplicado (último implícito en tus operaciones): ${usadas.join(', ')}.`);
+    return { base, tasas, avisos };
+  }
+
+  /**
+   * Devuelve { posiciones, resumen, avisos }. Todos los importes salen en la moneda base (resumen.moneda).
    * posiciones: todas las que han existido (cantidad 0 = cerradas).
    */
   function calcularPosiciones(transacciones, precios) {
     precios = precios || {};
     const avisos = [];
+    const { base, tasas, avisos: avTasas } = calcularTasas(transacciones);
+    avisos.push(...avTasas);
     const mapa = new Map();
     for (const t of ordenar(transacciones)) {
       if (!mapa.has(t.isin)) mapa.set(t.isin, nuevaPos(t));
@@ -142,17 +307,19 @@
       aplicar(pos, t, avisos);
     }
     const posiciones = [...mapa.values()].map(p => {
+      const k = tasas[p.moneda] ?? 1;
       const abierta = p.cantidad > 0;
       const pr = precios[p.isin];
-      const precioActual = pr ? pr.precio : null;
+      const precioActual = pr ? pr.precio * k : null;
+      const coste = p.costeTotal * k;
       const valor = abierta && precioActual != null ? p.cantidad * precioActual : null;
-      const rent = valor != null ? valor - p.costeTotal : null;
+      const rent = valor != null ? valor - coste : null;
       if (abierta && precioActual == null) avisos.push(`Sin precio actual para ${p.activo} (${p.isin}).`);
       return {
-        ...p, abierta,
-        costeMedio: abierta ? p.costeTotal / p.cantidad : 0,
+        ...p, abierta, costeTotal: coste, realizado: p.realizado * k, monedaOrigen: p.moneda, moneda: base,
+        costeMedio: abierta ? coste / p.cantidad : 0,
         precioActual, valor, rentabilidad: rent,
-        rentabilidadPct: rent != null && p.costeTotal > 0 ? rent / p.costeTotal : null,
+        rentabilidadPct: rent != null && coste > 0 ? rent / coste : null,
         pesoPct: null,
       };
     });
@@ -160,8 +327,6 @@
     const valorTotal = conPrecio.reduce((s, p) => s + p.valor, 0);
     const costeConPrecio = conPrecio.reduce((s, p) => s + p.costeTotal, 0);
     conPrecio.forEach(p => { p.pesoPct = valorTotal > 0 ? p.valor / valorTotal : 0; });
-    const monedas = new Set(transacciones.map(t => t.moneda));
-    if (monedas.size > 1) avisos.push(`Hay varias monedas (${[...monedas].join(', ')}); los totales no se convierten.`);
     const rentabilidad = valorTotal - costeConPrecio;
     return {
       posiciones, avisos,
@@ -171,20 +336,21 @@
         rentabilidad,
         rentabilidadPct: costeConPrecio > 0 ? rentabilidad / costeConPrecio : null,
         realizado: posiciones.reduce((s, p) => s + p.realizado, 0),
-        moneda: monedas.size === 1 ? [...monedas][0] : 'EUR',
+        moneda: base, tasas,
       },
     };
   }
 
-  /** Capital invertido acumulado (coste de lo que se tiene) al cierre de cada fecha con movimientos. */
-  function serieCapital(transacciones) {
+  /** Capital invertido (coste de lo que se tiene) al cierre de cada fecha con movimientos, en moneda base. */
+  function serieCapital(transacciones, tasas) {
+    tasas = tasas || calcularTasas(transacciones).tasas;
     const mapa = new Map();
     const puntos = [];
     for (const t of ordenar(transacciones)) {
       if (!mapa.has(t.isin)) mapa.set(t.isin, nuevaPos(t));
       aplicar(mapa.get(t.isin), t, []);
       let capital = 0;
-      mapa.forEach(p => { capital += p.costeTotal; });
+      mapa.forEach(p => { capital += p.costeTotal * (tasas[p.moneda] ?? 1); });
       if (puntos.length && puntos[puntos.length - 1].fecha === t.fecha) puntos[puntos.length - 1].capital = capital;
       else puntos.push({ fecha: t.fecha, capital });
     }

@@ -10,9 +10,35 @@ python3 -m http.server 8080
 
 Abre http://localhost:8080. Sin configuración usa datos de ejemplo.
 
+## Formato de la hoja
+
+El panel lee desde la **fila 1** y localiza las columnas por su **nombre**, no por su posición. Acepta tres formatos en la pestaña `Transacciones`:
+
+**Común** (el que debes generar desde Trade Republic; ver `muestras/Transacciones.csv`):
+
+| fecha_utc | instrumento | isin | divisa | operacion | cantidad | precio | importe_divisa | comision |
+|---|---|---|---|---|---|---|---|---|
+
+- `operacion`: `Compra` o `Venta`.
+- `importe_divisa`: cantidad × precio. En una venta, lo cobrado.
+- `isin` es opcional; si falta, la clave de la posición es `instrumento`.
+
+**Quantfury**: la exportación tal cual (`fecha_utc, id_posicion, estado_posicion, instrumento, divisa, operacion, cantidad, precio, importe_divisa, importe_usd, pnl_realizado_divisa, pnl_realizado_usd`). Particularidades que el panel gestiona:
+
+- `operacion` viene como `Compra (apertura|adición)` / `Venta (cierre|reducción)`.
+- En las ventas, `importe_divisa` es el **coste** de lo vendido; lo cobrado es `importe_divisa + pnl_realizado_divisa`.
+- Si Google Sheets estropeó `cantidad` o `precio` con la configuración regional (`1.040.763`, `13.760,00 €`), se reconstruyen a partir del importe y se avisa en pantalla. Para evitarlo, importa el CSV con la configuración regional de la hoja en "Reino Unido/EE. UU.".
+- Con varias divisas, los importes se convierten a USD con el cambio implícito en `importe_usd` de la última operación de cada divisa.
+
+**Antiguo**: `Fecha, Tipo, Activo, ISIN, Cantidad, Precio, Importe, Comisión, Moneda` (con o sin cabecera).
+
+Se pueden mezclar Quantfury y Trade Republic en la misma pestaña si comparten cabeceras (el común es un subconjunto del de Quantfury).
+
+Pestaña `Precios`: `isin` y/o `instrumento`, `ticker`, `precio_actual` (`=GOOGLEFINANCE(...)` o manual), `fecha_precio`. El precio va en la divisa del instrumento. Se empareja por `isin` o por `instrumento`.
+
 ## Conectar con tu hoja
 
-1. Crea la hoja con las pestañas `Transacciones` (A:I = Fecha, Tipo, Activo, ISIN, Cantidad, Precio, Importe, Comisión, Moneda) y `Precios` (A:D = ISIN, Ticker, Precio actual, Fecha precio). Fila 1 = cabeceras.
+1. Crea la hoja con las pestañas `Transacciones` y `Precios`.
 2. En Google Cloud: activa Google Sheets API, crea un ID de cliente OAuth "Aplicación web" con origen `http://localhost:8080` (y el de producción), y añade tu cuenta como usuario de prueba.
 3. Rellena `CLIENT_ID` y `SPREADSHEET_ID` en `js/config.js`.
 4. Pulsa "Conectar con Google".

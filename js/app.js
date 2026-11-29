@@ -4,8 +4,13 @@
   const configurado = !!(CONFIG.CLIENT_ID && CONFIG.SPREADSHEET_ID);
   let moneda = 'EUR';
 
+  function dinero(v) {
+    try { return new Intl.NumberFormat('es-ES', { style: 'currency', currency: moneda }).format(v); }
+    catch (e) { return `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} ${moneda}`; } // p. ej. USDT
+  }
+
   const fmt = {
-    eur: (v) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: moneda }).format(v),
+    eur: dinero,
     num: (v) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 6 }).format(v),
     pct: (v, signo = true) => new Intl.NumberFormat('es-ES', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: signo ? 'exceptZero' : 'auto' }).format(v),
   };
@@ -21,13 +26,15 @@
     box.classList.toggle('error', !!esError);
     if (!lista.length) { box.hidden = true; return; }
     const ul = document.createElement('ul');
+    const MAX = 8;
+    if (lista.length > MAX) lista = [...lista.slice(0, MAX), `…y ${lista.length - MAX} avisos más.`];
     lista.forEach(m => { const li = document.createElement('li'); li.textContent = m; ul.appendChild(li); });
     box.appendChild(ul);
     box.hidden = false;
   }
 
   function pintar(filasTr, filasPr, origen) {
-    const { transacciones, errores } = Calculos.normalizarFilas(filasTr);
+    const { transacciones, errores, avisos: avNorm } = Calculos.normalizarFilas(filasTr);
     const { precios, errores: erroresPr } = Calculos.normalizarPrecios(filasPr);
     const { posiciones, resumen, avisos: avCalc } = Calculos.calcularPosiciones(transacciones, precios);
     moneda = resumen.moneda;
@@ -41,12 +48,13 @@
     colorear($('k-rent-pct'), resumen.rentabilidad);
     colorear($('k-real'), resumen.realizado);
 
-    Graficos.render(posiciones, Calculos.serieCapital(transacciones), fmt);
+    Graficos.render(posiciones, Calculos.serieCapital(transacciones, resumen.tasas), fmt);
     Tablas.cargar(posiciones, transacciones, fmt);
 
     const lista = [
       ...errores.map(e => `Transacciones fila ${e.fila} ignorada: ${e.motivo}.`),
       ...erroresPr.map(e => `Precios fila ${e.fila}: ${e.motivo}.`),
+      ...avNorm,
       ...avCalc,
     ];
     if (!transacciones.length) lista.unshift('No hay transacciones válidas en la hoja.');

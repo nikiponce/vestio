@@ -20,7 +20,7 @@ window.Tablas = (function () {
     { k: 'fecha', t: 'Fecha', izq: true },
     { k: 'tipo', t: 'Tipo', izq: true },
     { k: 'activo', t: 'Activo', izq: true },
-    { k: 'isin', t: 'ISIN', izq: true },
+    { k: 'isin', t: 'ISIN / instrumento', izq: true },
     { k: 'cantidad', t: 'Cantidad', f: (v, f) => f.num(v) },
     { k: 'precio', t: 'Precio', f: (v, f) => f.eur(v) },
     { k: 'importe', t: 'Importe', f: (v, f) => f.eur(v) },
