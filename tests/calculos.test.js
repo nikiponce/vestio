@@ -258,3 +258,128 @@ test('cantidades enteras legítimas no se tocan', () => {
   cerca(r.transacciones[0].cantidad, 2000);
   assert.equal(r.avisos.length, 0);
 });
+
+// ---------- Trade Republic y precios en otra divisa ----------
+
+const CAB_TR = ['Fecha', 'Ticker (Google Finance)', 'Tipo', 'Importe operación (€)', 'Precio (€)', 'Comisión (€)'];
+const FILAS_TR = [CAB_TR,
+  ['16/07/2026', 'NASDAQ:ASTS', 'Compra', '600,00 €', '51,90 €', '1,00 €'],
+  ['04/08/2026', 'NASDAQ:ASTS', 'Venta', '200,00 €', '61,30 €', '1,00 €'],
+  ['20/08/2026', 'NASDAQ:ASTS', 'Compra', '300,00 €', '54,70 €', '1,00 €'],
+];
+
+test('Trade Republic: sin columna cantidad, se deduce de importe / precio', () => {
+  const r = C.normalizarFilas(FILAS_TR);
+  assert.equal(r.errores.length, 0);
+  assert.equal(r.avisos.length, 0);
+  const [c1, v, c2] = r.transacciones;
+  assert.equal(c1.fecha, '2026-07-16');
+  assert.equal(c1.isin, 'NASDAQ:ASTS');
+  assert.equal(c1.moneda, 'EUR');
+  cerca(c1.cantidad, 600 / 51.9);
+  cerca(c1.comision, 1);
+  cerca(v.cantidad, 200 / 61.3);
+  cerca(c2.importe, 300);
+});
+
+test('Trade Republic: mismos valores cuando la API los devuelve como números', () => {
+  const r = C.normalizarFilas([CAB_TR, ['16/07/2026', 'NASDAQ:ASTS', 'Compra', 600, 51.9, 1]]);
+  cerca(r.transacciones[0].cantidad, 600 / 51.9);
+});
+
+test('Trade Republic: coste medio y realizado con comisiones', () => {
+  const { posiciones } = C.calcularPosiciones(C.normalizarFilas(FILAS_TR).transacciones, {});
+  const p = posiciones[0];
+  const q1 = 600 / 51.9, qv = 200 / 61.3, q2 = 300 / 54.7;
+  const medio = 601 / q1;
+  cerca(p.realizado, 199 - medio * qv);
+  cerca(p.cantidad, q1 - qv + q2);
+  cerca(p.costeTotal, 601 - medio * qv + 301);
+});
+
+test('divisa deducida del ticker', () => {
+  assert.equal(C.divisaDeTicker('NASDAQ:ASTS'), 'USD');
+  assert.equal(C.divisaDeTicker('EPA:CA'), 'EUR');
+  assert.equal(C.divisaDeTicker('CURRENCY:BTCUSD'), 'USD');
+  assert.equal(C.divisaDeTicker('CURRENCY:HYPEUSD'), 'USD');
+  assert.equal(C.divisaDeTicker('ASTS'), null);
+});
+
+test('precio en USD de una posición en EUR: se convierte con CURRENCY:USDEUR', () => {
+  const tx = C.normalizarFilas([CAB_TR, ['16/07/2026', 'NASDAQ:ASTS', 'Compra', 500, 50, 0]]).transacciones;
+  const { precios } = C.normalizarPrecios([['nombre', 'ticker', 'precio actual'],
+    ['ASTS', 'NASDAQ:ASTS', 66], ['USD/EUR', 'CURRENCY:USDEUR', 0.9]]);
+  const r = C.calcularPosiciones(tx, precios);
+  cerca(r.posiciones[0].precioActual, 59.4);
+  cerca(r.resumen.valorTotal, 10 * 59.4);
+  assert.equal(r.avisos.length, 0);
+  // también con el cambio inverso
+  const inv = C.normalizarPrecios([['nombre', 'ticker', 'precio actual'], ['ASTS', 'NASDAQ:ASTS', 66], ['x', 'CURRENCY:EURUSD', 1 / 0.9]]).precios;
+  cerca(C.calcularPosiciones(tx, inv).posiciones[0].precioActual, 59.4);
+});
+
+test('sin el cambio no se valora y se avisa (mejor que un valor erróneo)', () => {
+  const tx = C.normalizarFilas([CAB_TR, ['16/07/2026', 'NASDAQ:ASTS', 'Compra', 500, 50, 0]]).transacciones;
+  const { precios } = C.normalizarPrecios([['nombre', 'ticker', 'precio actual'], ['ASTS', 'NASDAQ:ASTS', 66]]);
+  const r = C.calcularPosiciones(tx, precios);
+  assert.equal(r.posiciones[0].valor, null);
+  assert.ok(r.avisos.some(a => a.includes('CURRENCY:USDEUR')));
+});
+
+test('Quantfury no cambia: USDT con precio en USD y EUR con bolsa europea no necesitan cambio', () => {
+  const tx = C.normalizarFilas([CAB_QF,
+    ['2026-01-01 10:00', 1, 'Abierta', 'BTC/USDT', 'USDT', 'Compra (apertura)', 100000, 100000, 100, 100, '', ''],
+    ['2026-01-01 10:00', 2, 'Abierta', 'CA', 'EUR', 'Compra (apertura)', 10000000, 10, 100, 110, '', ''],
+  ]).transacciones;
+  const { precios } = C.normalizarPrecios([['nombre', 'ticker', 'precio actual'],
+    ['BTC/USDT', 'CURRENCY:BTCUSD', 120000], ['CA', 'EPA:CA', 12]]);
+  const r = C.calcularPosiciones(tx, precios);
+  assert.equal(r.avisos.filter(a => a.includes('Falta el cambio')).length, 0);
+  cerca(r.posiciones.find(p => p.isin === 'BTC/USDT').valor, 120);
+  cerca(r.posiciones.find(p => p.isin === 'CA').valor, 120 * 1.1);
+});
+
+// ---------- DEGIRO: instantánea de posiciones ----------
+
+const FILAS_DEGIRO = [
+  ['Producto', 'Symbol/ISIN', 'Cantidad', 'Precio de', 'Valor local', '', 'Valor en EUR'],
+  ['CASH & CASH FUND & FTX CASH (EUR)', '', '', '', 'EUR', '1608,15', '1608,15'],
+  ['CASH & CASH FUND & FTX CASH (USD)', '', '', '', 'USD', '-0,00', '-0,00'],
+  ['ALANTRA PARTNERS', 'ES0126501131', '185', '8,82', 'EUR', '1631,70', '1631,70'],
+  ['GLENCORE PLC', 'JE00B4T3BW64', '178', '465,85', 'GBX', '82921,30', '993,23'],
+];
+
+test('DEGIRO: se detecta como instantánea y no como transacciones', () => {
+  assert.equal(C.esInstantanea(FILAS_DEGIRO), true);
+  assert.equal(C.esInstantanea(FILAS_TR), false);
+  assert.equal(C.esInstantanea([CAB_QF]), false);
+  assert.equal(C.esInstantanea([]), false);
+});
+
+test('DEGIRO: posiciones, efectivo y valor en EUR', () => {
+  const r = C.posicionesDeInstantanea(FILAS_DEGIRO);
+  assert.equal(r.errores.length, 0);
+  assert.deepEqual(r.posiciones.map(p => p.activo), ['Efectivo (EUR)', 'ALANTRA PARTNERS', 'GLENCORE PLC']); // efectivo USD a cero fuera
+  cerca(r.resumen.valorTotal, 1608.15 + 1631.70 + 993.23);
+  const glen = r.posiciones[2];
+  assert.equal(glen.isin, 'JE00B4T3BW64');
+  cerca(glen.cantidad, 178);
+  cerca(glen.precioActual, 993.23 / 178);  // en EUR, no en peniques
+  assert.equal(glen.monedaOrigen, 'GBX');
+  assert.equal(r.posiciones[0].cantidad, null);
+  cerca(r.posiciones.reduce((s, p) => s + p.pesoPct, 0), 1);
+});
+
+test('DEGIRO: sin datos de coste, todo lo derivado queda en null', () => {
+  const r = C.posicionesDeInstantanea(FILAS_DEGIRO);
+  assert.equal(r.resumen.capitalInvertido, null);
+  assert.equal(r.resumen.rentabilidad, null);
+  assert.equal(r.posiciones[1].costeTotal, null);
+  assert.equal(r.posiciones[1].rentabilidadPct, null);
+  assert.equal(r.avisos.length, 1);
+});
+
+test('DEGIRO: mismos resultados con los números que devuelve la API', () => {
+  const r = C.posicionesDeInstantanea([FILAS_DEGIRO[0], ['GLENCORE PLC', 'JE00B4T3BW64', 178, 465.85, 'GBX', 82921.3, 993.23]]);
+  cerca(r.resumen.valorTotal, 993.23);
+});

@@ -82,7 +82,7 @@ window.Tablas = (function () {
         const v = f[c.k];
         const clase = [c.izq ? 'izq' : '', c.signo && v != null ? (v >= 0 ? 'pos' : 'neg') : '',
           clave === 'tr' && c.k === 'tipo' ? (v === 'Compra' ? 'pos' : 'neg') : ''].filter(Boolean).join(' ');
-        r.appendChild(celda('td', c.f ? c.f(v, datos.fmt) : String(v ?? ''), clase));
+        r.appendChild(celda('td', c.f ? (v == null ? 'n/d' : c.f(v, datos.fmt)) : String(v ?? ''), clase));
       });
     });
     if (extra) tabla.appendChild(extra);

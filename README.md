@@ -30,11 +30,23 @@ El panel lee desde la **fila 1** y localiza las columnas por su **nombre**, no p
 - Si Google Sheets estropeó `cantidad` o `precio` con la configuración regional (`1.040.763`, `13.760,00 €`), se reconstruyen a partir del importe y se avisa en pantalla. Para evitarlo, importa el CSV con la configuración regional de la hoja en "Reino Unido/EE. UU.".
 - Con varias divisas, los importes se convierten a USD con el cambio implícito en `importe_usd` de la última operación de cada divisa.
 
+**Trade Republic**: `Fecha, Ticker (Google Finance), Tipo, Importe operación (€), Precio (€), Comisión (€)`.
+
+- No hay columna de cantidad: se calcula como importe / precio.
+- El importe no incluye la comisión: una compra cuesta importe + comisión y una venta ingresa importe − comisión.
+- La divisa es EUR. La posición se identifica por el ticker (`NASDAQ:ASTS`).
+
 **Antiguo**: `Fecha, Tipo, Activo, ISIN, Cantidad, Precio, Importe, Comisión, Moneda` (con o sin cabecera).
 
 Se pueden mezclar Quantfury y Trade Republic en la misma pestaña si comparten cabeceras (el común es un subconjunto del de Quantfury).
 
 Pestaña `Precios`: `isin` y/o `instrumento`, `ticker`, `precio_actual` (`=GOOGLEFINANCE(...)` o manual), `fecha_precio`. El precio va en la divisa del instrumento. Se empareja por `isin` o por `instrumento`.
+
+El precio se entiende en la divisa de la bolsa del ticker (`NASDAQ:` → USD, `EPA:` → EUR…) o en la de una columna `divisa` si la añades. Si la posición está en otra divisa (acción de NASDAQ comprada en EUR), hace falta el cambio en la misma pestaña: una fila con ticker `CURRENCY:USDEUR` y precio `=GOOGLEFINANCE("CURRENCY:USDEUR")`. Sin esa fila la posición no se valora y el panel avisa.
+
+## Carteras
+
+Cada bróker va en su propia pestaña de la hoja y se declara en `CARTERAS` (`js/config.js`) con su nombre y el `gid` de la pestaña (o `pestana` con su nombre exacto). El selector **Cartera** de la cabecera cambia de una a otra; la elección se recuerda en el navegador. La pestaña de precios es común.
 
 ## Conectar con tu hoja
 

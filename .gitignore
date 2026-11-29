@@ -2,3 +2,4 @@
 # datos reales de brokers: no subir al repositorio
 muestras/quantfury*
 client_secret_*.json
+muestras/Portfolio*

@@ -68,14 +68,42 @@
 
   const ALIAS_TR = {
     fecha: ['fecha', 'fecha_utc'], tipo: ['tipo', 'operacion'], activo: ['activo', 'nombre'],
-    instrumento: ['instrumento'], isin: ['isin'], cantidad: ['cantidad'], precio: ['precio'],
-    importe: ['importe', 'importe_divisa'], comision: ['comision', 'comisiones'], moneda: ['moneda', 'divisa'],
+    instrumento: ['instrumento', 'ticker', 'ticker_google_finance'], isin: ['isin'], cantidad: ['cantidad'], precio: ['precio'],
+    importe: ['importe', 'importe_divisa', 'importe_operacion'], comision: ['comision', 'comisiones'], moneda: ['moneda', 'divisa'],
     importe_usd: ['importe_usd'], pnl: ['pnl_realizado_divisa'],
   };
   const ALIAS_PR = {
     isin: ['isin'], instrumento: ['instrumento', 'nombre'], ticker: ['ticker'],
-    precio: ['precio_actual', 'precio'], fecha: ['fecha_precio', 'fecha'],
+    precio: ['precio_actual', 'precio'], fecha: ['fecha_precio', 'fecha'], divisa: ['divisa', 'moneda'],
   };
+  // Divisa en la que cotiza cada bolsa de GOOGLEFINANCE (para precios sin columna divisa)
+  const BOLSA_DIVISA = {
+    NASDAQ: 'USD', NYSE: 'USD', NYSEARCA: 'USD', NYSEAMERICAN: 'USD', BATS: 'USD', OTCMKTS: 'USD',
+    EPA: 'EUR', BIT: 'EUR', BME: 'EUR', ETR: 'EUR', FRA: 'EUR', AMS: 'EUR', EBR: 'EUR', ELI: 'EUR', HEL: 'EUR', VIE: 'EUR',
+    SWX: 'CHF', TSE: 'CAD', TYO: 'JPY', HKG: 'HKD', STO: 'SEK', CPH: 'DKK',
+  };
+
+  /** "NASDAQ:ASTS" -> USD, "EPA:CA" -> EUR, "CURRENCY:BTCUSD" -> USD. null si no se puede deducir. */
+  function divisaDeTicker(ticker) {
+    const m = String(ticker || '').trim().toUpperCase().match(/^([A-Z]+):(.+)$/);
+    if (!m) return null;
+    if (m[1] === 'CURRENCY') return /^[A-Z]{4,}$/.test(m[2]) ? m[2].slice(-3) : null;
+    return BOLSA_DIVISA[m[1]] || null;
+  }
+
+  const dolar = (d) => (d === 'USDT' || d === 'USDC' ? 'USD' : d);
+
+  /** Cambio para pasar un precio de `de` a `a`, tomado de Precios (ticker CURRENCY:USDEUR o su inverso). null si falta. */
+  function cambio(precios, de, a) {
+    de = dolar(de); a = dolar(a);
+    if (!de || !a || de === a) return 1;
+    const directo = precios[de + a];
+    if (directo && directo.precio > 0) return directo.precio;
+    const inverso = precios[a + de];
+    if (inverso && inverso.precio > 0) return 1 / inverso.precio;
+    return null;
+  }
+
   // Orden de columnas del formato antiguo, para hojas sin cabecera
   const LEGACY_TR = { fecha: 0, tipo: 1, activo: 2, isin: 3, cantidad: 4, precio: 5, importe: 6, comision: 7, moneda: 8 };
   const LEGACY_PR = { isin: 0, ticker: 1, precio: 2, fecha: 3 };
@@ -234,10 +262,60 @@
       if (!claves.length) continue;
       const p = num(g(r, 'precio'));
       if (!(p >= 0)) { errores.push({ fila: i + base, motivo: `precio no válido para ${claves[0]} (${g(r, 'precio') ?? 'vacío'})` }); continue; }
-      const pr = { ticker: String(g(r, 'ticker') || '').trim(), precio: p, fecha: g(r, 'fecha') ? fecha(g(r, 'fecha')) : null };
+      const divisa = String(g(r, 'divisa') || '').trim().toUpperCase() || divisaDeTicker(ticker);
+      const pr = { ticker, precio: p, divisa, fecha: g(r, 'fecha') ? fecha(g(r, 'fecha')) : null };
       claves.forEach(c => { precios[c] = pr; });
     }
     return { precios, errores };
+  }
+
+  // ---------- Instantánea de posiciones (DEGIRO "Portfolio") ----------
+  // Cabeceras: Producto, Symbol/ISIN, Cantidad, Precio de, Valor local (divisa), (importe local), Valor en EUR.
+  // No es un historial: no hay fechas, compras ni coste, así que no se puede calcular rentabilidad.
+
+  function cabeceraInstantanea(fila) {
+    if (!fila) return null;
+    const hs = fila.map(limpiar);
+    const idx = { producto: hs.indexOf('producto'), isin: hs.indexOf('symbol_isin'), cantidad: hs.indexOf('cantidad'),
+      divisa: hs.indexOf('valor_local'), valorEur: hs.indexOf('valor_en_eur') };
+    return idx.producto > -1 && idx.isin > -1 && idx.valorEur > -1 ? idx : null;
+  }
+
+  function esInstantanea(filas) {
+    return !!cabeceraInstantanea((filas || [])[0]);
+  }
+
+  /** Devuelve { posiciones, resumen, avisos, errores } con la misma forma que calcularPosiciones, sin datos de coste. */
+  function posicionesDeInstantanea(filas) {
+    const idx = cabeceraInstantanea(filas[0]);
+    const errores = [];
+    const posiciones = [];
+    for (let i = 1; i < filas.length; i++) {
+      const r = filas[i];
+      if (!r || r.every(c => c === '' || c == null)) continue;
+      const activo = String(r[idx.producto] == null ? '' : r[idx.producto]).trim();
+      const isin = String(r[idx.isin] == null ? '' : r[idx.isin]).trim().toUpperCase();
+      const divisa = idx.divisa > -1 ? String(r[idx.divisa] || '').trim().toUpperCase() : '';
+      const valor = num(r[idx.valorEur]);
+      const cantidad = idx.cantidad > -1 ? num(r[idx.cantidad]) : NaN;
+      if (!activo || isNaN(valor)) { errores.push({ fila: i + 1, motivo: 'falta el producto o el valor en EUR' }); continue; }
+      const esEfectivo = !isin;
+      if (esEfectivo && Math.abs(valor) < 0.005) continue; // saldos de efectivo a cero
+      posiciones.push({
+        isin: isin || `EFECTIVO-${divisa || i}`, activo: esEfectivo ? `Efectivo (${divisa || 'EUR'})` : activo,
+        moneda: 'EUR', monedaOrigen: divisa || 'EUR', abierta: true,
+        cantidad: cantidad > 0 ? cantidad : null,
+        precioActual: cantidad > 0 ? valor / cantidad : null, // ya en EUR (evita líos de GBX, AUD…)
+        valor, costeTotal: null, costeMedio: null, realizado: null, rentabilidad: null, rentabilidadPct: null, pesoPct: null,
+      });
+    }
+    const valorTotal = posiciones.reduce((s, p) => s + p.valor, 0);
+    posiciones.forEach(p => { p.pesoPct = valorTotal > 0 ? p.valor / valorTotal : 0; });
+    return {
+      posiciones, errores,
+      avisos: ['Esta cartera es una instantánea de posiciones (exportación "Portfolio"): los valores son los del día de la exportación y no hay coste, rentabilidad ni evolución. Para tenerlos hace falta la exportación de transacciones del bróker.'],
+      resumen: { valorTotal, capitalInvertido: null, rentabilidad: null, rentabilidadPct: null, realizado: null, moneda: 'EUR', tasas: { EUR: 1 } },
+    };
   }
 
   // ---------- Cálculo ----------
@@ -319,15 +397,22 @@
       pos.activo = t.activo || pos.activo;
       aplicar(pos, t, avisos);
     }
+    const sinCambio = new Map(); // "USD→EUR" -> nº de posiciones abiertas afectadas
     const posiciones = [...mapa.values()].map(p => {
       const k = tasas[p.moneda] ?? 1;
       const abierta = p.cantidad > 0;
-      const pr = precios[p.isin];
-      const precioActual = pr ? pr.precio * k : null;
+      const pr = precios[p.isin] || precios[p.isin.split(':').pop()];
+      // El precio puede cotizar en otra divisa que la posición (acción de NASDAQ comprada en EUR)
+      const fx = pr ? cambio(precios, pr.divisa, p.moneda) : null;
+      if (pr && fx == null && abierta) {
+        const par = `${dolar(pr.divisa)}→${dolar(p.moneda)}`;
+        sinCambio.set(par, (sinCambio.get(par) || 0) + 1);
+      }
+      const precioActual = pr && fx != null ? pr.precio * fx * k : null;
       const coste = p.costeTotal * k;
       const valor = abierta && precioActual != null ? p.cantidad * precioActual : null;
       const rent = valor != null ? valor - coste : null;
-      if (abierta && precioActual == null) avisos.push(`Sin precio actual para ${p.activo} (${p.isin}).`);
+      if (abierta && !pr) avisos.push(`Sin precio actual para ${p.activo} (${p.isin}).`);
       return {
         ...p, abierta, costeTotal: coste, realizado: p.realizado * k, monedaOrigen: p.moneda, moneda: base,
         costeMedio: abierta ? coste / p.cantidad : 0,
@@ -335,6 +420,10 @@
         rentabilidadPct: rent != null && coste > 0 ? rent / coste : null,
         pesoPct: null,
       };
+    });
+    sinCambio.forEach((n, par) => {
+      const [de, a] = par.split('→');
+      avisos.push(`Falta el cambio ${par} para valorar ${n} posiciones: añade en Precios una fila con ticker CURRENCY:${de}${a} y precio =GOOGLEFINANCE("CURRENCY:${de}${a}").`);
     });
     const conPrecio = posiciones.filter(p => p.valor != null);
     const valorTotal = conPrecio.reduce((s, p) => s + p.valor, 0);
@@ -370,7 +459,7 @@
     return puntos;
   }
 
-  const API = { num, fecha, tipo, normalizarFilas, normalizarPrecios, calcularPosiciones, serieCapital };
+  const API = { num, fecha, tipo, divisaDeTicker, esInstantanea, posicionesDeInstantanea, normalizarFilas, normalizarPrecios, calcularPosiciones, serieCapital };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.Calculos = API;
 })(typeof window !== 'undefined' ? window : globalThis);

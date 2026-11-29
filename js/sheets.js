@@ -33,24 +33,26 @@ window.Sheets = (function () {
     return d.values || [];
   }
 
-  /** Título de la pestaña de transacciones: por gid si está configurado, si no por nombre. */
-  function tituloTransacciones(pestanas) {
-    if (CONFIG.GID_TRANSACCIONES != null && CONFIG.GID_TRANSACCIONES !== '') {
-      const p = pestanas.find(x => x.sheetId === Number(CONFIG.GID_TRANSACCIONES));
-      if (!p) throw new Error(`No hay ninguna pestaña con gid ${CONFIG.GID_TRANSACCIONES}. Pestañas de la hoja: ${pestanas.map(x => x.title).join(', ')}.`);
+  /** Título de la pestaña de una cartera: por gid si lo tiene, si no por nombre. */
+  function tituloDe(pestanas, cartera) {
+    const lista = pestanas.map(x => x.title).join(', ');
+    if (cartera.gid != null && cartera.gid !== '') {
+      const p = pestanas.find(x => x.sheetId === Number(cartera.gid));
+      if (!p) throw new Error(`La cartera "${cartera.nombre}" apunta al gid ${cartera.gid}, que no existe. Pestañas de la hoja: ${lista}.`);
       return p.title;
     }
-    const p = pestanas.find(x => x.title === CONFIG.TAB_TRANSACCIONES);
-    if (!p) throw new Error(`No existe la pestaña "${CONFIG.TAB_TRANSACCIONES}". Pestañas de la hoja: ${pestanas.map(x => x.title).join(', ')}.`);
+    const nombre = cartera.pestana || cartera.nombre;
+    const p = pestanas.find(x => x.title === nombre);
+    if (!p) throw new Error(`No existe la pestaña "${nombre}" de la cartera "${cartera.nombre}". Pestañas de la hoja: ${lista}. Corrige "pestana" o pon su gid en config.js.`);
     return p.title;
   }
 
   /** Devuelve { transacciones: filas[], precios: filas[], avisos: string[] }. Sin pestaña de precios se sigue adelante. */
-  async function leer() {
+  async function leer(cartera) {
     const avisos = [];
     const meta = await api('', { fields: 'sheets.properties(sheetId,title)' });
     const pestanas = (meta.sheets || []).map(s => s.properties);
-    const transacciones = await leerRango(tituloTransacciones(pestanas));
+    const transacciones = await leerRango(tituloDe(pestanas, cartera));
     let precios = [];
     const hayGid = CONFIG.GID_PRECIOS != null && CONFIG.GID_PRECIOS !== '';
     const pPrecios = pestanas.find(x => (hayGid ? x.sheetId === Number(CONFIG.GID_PRECIOS) : x.title === CONFIG.TAB_PRECIOS));
