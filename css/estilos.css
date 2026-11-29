@@ -32,7 +32,9 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 16px 32px; display: grid; g
 .ancho { grid-column: 1 / -1; }
 .chart { position: relative; height: 280px; }
 .pos { color: var(--pos); } .neg { color: var(--neg); }
-.tabla-wrap { overflow-x: auto; }
+/* Scroll propio: la cabecera se queda fija dentro de la tabla (sticky no funciona contra la ventana si hay overflow-x) */
+.tabla-wrap { overflow: auto; max-height: min(70vh, 640px); }
+thead th { position: sticky; top: 0; z-index: 1; background: var(--card); box-shadow: inset 0 -1px 0 var(--line); }
 table { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
 th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th:first-child, td:first-child, .izq { text-align: left; }
@@ -42,6 +44,11 @@ tfoot td { font-weight: 600; }
 .filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 10px; }
 .filtros label { display: grid; gap: 2px; font-size: .78rem; color: var(--muted); }
 select, input[type=date] { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--txt); }
+.paginacion { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-top: 10px; font-size: .85rem; color: var(--muted); }
+.paginacion label { display: flex; align-items: center; gap: 6px; }
+.p-botones { display: flex; align-items: center; gap: 6px; }
+.p-botones button { padding: 4px 10px; }
+.p-botones button:disabled { cursor: not-allowed; }
 .vacio { color: var(--muted); text-align: center; padding: 18px; }
 .nota { color: var(--muted); font-size: .8rem; margin: 0; }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .chart { height: 240px; } }

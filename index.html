@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Panel de cartera</title>
-  <link rel="stylesheet" href="css/estilos.css?v=6">
+  <link rel="stylesheet" href="css/estilos.css?v=9">
 </head>
 <body>
   <header class="top">
@@ -45,11 +45,48 @@
       <form class="filtros" id="filtros" onsubmit="return false">
         <label>Activo <select id="f-activo"><option value="">Todos</option></select></label>
         <label>Tipo <select id="f-tipo"><option value="">Todos</option><option>Compra</option><option>Venta</option></select></label>
+        <label>Periodo
+          <select id="f-periodo">
+            <option value="">Todo</option>
+            <option value="mes">Este mes</option>
+            <option value="mes-ant">Mes anterior</option>
+            <option value="3m">Últimos 3 meses</option>
+            <option value="12m">Últimos 12 meses</option>
+            <option value="anio">Este año</option>
+            <option value="anio-ant">Año anterior</option>
+          </select>
+        </label>
+        <label>Año <select id="f-anio"><option value="">Todos</option></select></label>
+        <label>Mes
+          <select id="f-mes" disabled>
+            <option value="">Todos</option>
+            <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+            <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+            <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+            <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+          </select>
+        </label>
         <label>Desde <input type="date" id="f-desde"></label>
         <label>Hasta <input type="date" id="f-hasta"></label>
         <button type="reset" class="sec" id="f-reset">Limpiar</button>
       </form>
       <div class="tabla-wrap"><table id="t-tr"></table></div>
+      <div class="paginacion" id="paginacion">
+        <span id="p-info" aria-live="polite"></span>
+        <label>Filas por página
+          <select id="p-tam">
+            <option value="10">10</option><option value="25" selected>25</option>
+            <option value="50">50</option><option value="100">100</option><option value="0">Todas</option>
+          </select>
+        </label>
+        <div class="p-botones">
+          <button type="button" class="sec" id="p-ini" aria-label="Primera página">«</button>
+          <button type="button" class="sec" id="p-ant" aria-label="Página anterior">‹</button>
+          <span id="p-pag"></span>
+          <button type="button" class="sec" id="p-sig" aria-label="Página siguiente">›</button>
+          <button type="button" class="sec" id="p-fin" aria-label="Última página">»</button>
+        </div>
+      </div>
     </section>
 
     <p class="nota">Panel de <strong>seguimiento</strong> con coste medio ponderado. No sirve para la declaración de la renta (en España las ventas tributan por FIFO).</p>
@@ -57,13 +94,13 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="js/config.js?v=6"></script>
-  <script src="js/datos.js?v=6"></script>
-  <script src="js/calculos.js?v=6"></script>
-  <script src="js/auth.js?v=6"></script>
-  <script src="js/sheets.js?v=6"></script>
-  <script src="js/graficos.js?v=6"></script>
-  <script src="js/tablas.js?v=6"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="js/config.js?v=9"></script>
+  <script src="js/datos.js?v=9"></script>
+  <script src="js/calculos.js?v=9"></script>
+  <script src="js/auth.js?v=9"></script>
+  <script src="js/sheets.js?v=9"></script>
+  <script src="js/graficos.js?v=9"></script>
+  <script src="js/tablas.js?v=9"></script>
+  <script src="js/app.js?v=9"></script>
 </body>
 </html>
