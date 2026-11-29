@@ -73,7 +73,7 @@
     importe_usd: ['importe_usd'], pnl: ['pnl_realizado_divisa'],
   };
   const ALIAS_PR = {
-    isin: ['isin'], instrumento: ['instrumento'], ticker: ['ticker'],
+    isin: ['isin'], instrumento: ['instrumento', 'nombre'], ticker: ['ticker'],
     precio: ['precio_actual', 'precio'], fecha: ['fecha_precio', 'fecha'],
   };
   // Orden de columnas del formato antiguo, para hojas sin cabecera
@@ -98,15 +98,19 @@
     return q > 0 && p > 0 && ref > 0 && Math.abs(q * p - ref) / ref <= TOL;
   }
 
+  /** Entero cuyos dígitos son la cantidad con la coma decimal perdida: texto "1.040.763" o número 1040763 (Sheets en es-ES). */
+  function digitosPerdidos(raw) {
+    if (typeof raw === 'number') return Number.isInteger(raw) && raw >= 1000 ? raw : null;
+    const s = String(raw == null ? '' : raw).trim();
+    return /^\d{1,3}(\.\d{3})+$/.test(s) ? Number(s.replace(/\./g, '')) : null;
+  }
+
   function candidatosCantidad(raw) {
     const out = [];
     const n = num(raw);
     if (!isNaN(n)) out.push(Math.abs(n));
-    const s = String(raw == null ? '' : raw).trim();
-    if (/^\d{1,3}(\.\d{3})+$/.test(s)) { // "1.040.763": puntos de millar donde había decimales
-      const d = Number(s.replace(/\./g, ''));
-      for (let k = 0; k <= 9; k++) out.push(d / 10 ** k);
-    }
+    const d = digitosPerdidos(raw);
+    if (d != null) for (let k = 0; k <= 9; k++) out.push(d / 10 ** k);
     return out;
   }
 
@@ -115,22 +119,28 @@
     if (!(ref > 0)) return null;
     const p0 = num(pRaw);
     const qs = candidatosCantidad(qRaw);
+    const d = digitosPerdidos(qRaw);
+    // cantidad × precio es invariante si se mueven ceros de uno a otro, así que se prueba primero la lectura
+    // habitual (cantidad con `decimales` decimales) y solo después cualquier otra escala.
+    const habitual = d != null ? [d / 10 ** decimales] : qs;
     if (!isNaN(p0)) {
-      for (let j = 0; j <= 4; j++) { // primero el precio tal cual, luego dividido entre 10, 100…
-        const p = p0 / 10 ** j;
-        let mejor = null;
-        for (const q of qs) {
-          if (!cuadra(q, p, ref)) continue;
-          const err = Math.abs(q * p - ref);
-          if (!mejor || err < mejor.err) mejor = { q, p, err };
+      for (const lista of [habitual, qs]) {
+        for (let j = 0; j <= 4; j++) { // primero el precio tal cual, luego dividido entre 10, 100…
+          const p = p0 / 10 ** j;
+          let mejor = null;
+          for (const q of lista) {
+            if (!cuadra(q, p, ref)) continue;
+            const err = Math.abs(q * p - ref);
+            if (!mejor || err < mejor.err) mejor = { q, p, err };
+          }
+          if (mejor) return { q: mejor.q, p: mejor.p };
         }
-        if (mejor) return { q: mejor.q, p: mejor.p };
       }
     }
-    // Precio irrecuperable (p. ej. Sheets lo convirtió en una fecha): se fía de la cantidad y se deduce el precio.
-    // Solo si la cantidad trae el patrón de puntos de millar, y asumiendo `decimales` decimales (6 acciones, 8 cripto).
-    if (/^\d{1,3}(\.\d{3})+$/.test(String(qRaw == null ? '' : qRaw).trim())) {
-      const q = Number(String(qRaw).trim().replace(/\./g, '')) / 10 ** decimales;
+    // Precio irrecuperable (p. ej. Sheets lo convirtió en una fecha): se fía de la cantidad y se deduce el precio,
+    // asumiendo `decimales` decimales (6 acciones, 8 cripto).
+    if (d != null) {
+      const q = d / 10 ** decimales;
       if (q > 0) return { q, p: ref / q };
     }
     return null;
@@ -217,7 +227,10 @@
     for (let i = desde; i < filas.length; i++) {
       const r = filas[i];
       if (!r || r.every(c => c === '' || c == null)) continue;
-      const claves = [g(r, 'isin'), g(r, 'instrumento')].map(v => String(v == null ? '' : v).trim().toUpperCase()).filter(Boolean);
+      // Se indexa por isin, instrumento/nombre, ticker y ticker sin bolsa ("NASDAQ:NVDA" -> "NVDA")
+      const ticker = String(g(r, 'ticker') == null ? '' : g(r, 'ticker')).trim();
+      const claves = [...new Set([g(r, 'isin'), g(r, 'instrumento'), ticker, ticker.split(':').pop()]
+        .map(v => String(v == null ? '' : v).trim().toUpperCase()).filter(Boolean))];
       if (!claves.length) continue;
       const p = num(g(r, 'precio'));
       if (!(p >= 0)) { errores.push({ fila: i + base, motivo: `precio no válido para ${claves[0]} (${g(r, 'precio') ?? 'vacío'})` }); continue; }

@@ -216,3 +216,45 @@ test('precios: cabeceras y doble indexación por isin e instrumento', () => {
   assert.equal(p2.IE1.precio, 5);
   assert.equal(p2.FONDO.precio, 5);
 });
+
+test('Quantfury: prefiere 6 decimales aunque otra escala también cuadre con el importe (caso CA)', () => {
+  const r = C.normalizarFilas([CAB_QF,
+    ['2026-01-20 15:09', 101, 'Cerrada', 'CA', 'EUR', 'Compra (apertura)', '3.633.721', '13.760,00 €', '50.00', '58.63', '', ''],
+  ]);
+  cerca(r.transacciones[0].cantidad, 3.633721);
+  cerca(r.transacciones[0].precio, 13.76);
+});
+
+test('precios: cabeceras "nombre / ticker / precio actual" y ticker con bolsa', () => {
+  const { precios, errores } = C.normalizarPrecios([
+    ['nombre', 'ticker', 'precio actual'],
+    ['NVIDIA', 'NASDAQ:NVDA', 180.5],
+    ['Carrefour', 'EPA:CA', '15,20'],
+  ]);
+  assert.equal(errores.length, 0);
+  assert.equal(precios.NVDA.precio, 180.5);   // ticker sin la bolsa
+  assert.equal(precios.NVIDIA.precio, 180.5); // nombre
+  assert.equal(precios['EPA:CA'].precio, 15.2);
+  assert.equal(precios.CA.precio, 15.2);
+});
+
+test('API de Sheets: cantidades como número entero sin decimales (BTC no son 9063)', () => {
+  const r = C.normalizarFilas([CAB_QF,
+    ['2025-10-16 9:34', 110, 'Cerrada', 'BTC/USDT', 'USDT', 'Compra (apertura)', 9063, 110339.01, 10, 10, '', ''],
+    ['2026-01-07 15:10', 1, 'Abierta', 'NVO', 'USD', 'Compra (apertura)', 1040763, 57.65, 60, 60, '', ''],
+    ['2026-01-20 15:09', 101, 'Abierta', 'CA', 'EUR', 'Compra (apertura)', 3633721, 13760, 50, 58.63, '', ''],
+    ['2026-09-08 15:57', 33, 'Abierta', 'TME', 'USD', 'Compra (apertura)', 18541409, 46273, 150, 150, '', ''],
+  ]);
+  const [btc, nvo, ca, tme] = r.transacciones;
+  cerca(btc.cantidad, 0.00009063);
+  cerca(nvo.cantidad, 1.040763);
+  cerca(ca.cantidad, 3.633721);
+  cerca(ca.precio, 13.76);
+  cerca(tme.cantidad, 18.541409);   // precio perdido: se deduce del importe
+});
+
+test('cantidades enteras legítimas no se tocan', () => {
+  const r = C.normalizarFilas([CAB_COMUN, ['2026-01-01', 'X', 'X1', 'EUR', 'Compra', 2000, 5, 10000, 0]]);
+  cerca(r.transacciones[0].cantidad, 2000);
+  assert.equal(r.avisos.length, 0);
+});

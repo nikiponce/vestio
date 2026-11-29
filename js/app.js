@@ -33,7 +33,7 @@
     box.hidden = false;
   }
 
-  function pintar(filasTr, filasPr, origen) {
+  function pintar(filasTr, filasPr, origen, avisosExtra = []) {
     const { transacciones, errores, avisos: avNorm } = Calculos.normalizarFilas(filasTr);
     const { precios, errores: erroresPr } = Calculos.normalizarPrecios(filasPr);
     const { posiciones, resumen, avisos: avCalc } = Calculos.calcularPosiciones(transacciones, precios);
@@ -52,6 +52,7 @@
     Tablas.cargar(posiciones, transacciones, fmt);
 
     const lista = [
+      ...avisosExtra,
       ...errores.map(e => `Transacciones fila ${e.fila} ignorada: ${e.motivo}.`),
       ...erroresPr.map(e => `Precios fila ${e.fila}: ${e.motivo}.`),
       ...avNorm,
@@ -71,8 +72,8 @@
     btns.forEach(b => (b.disabled = true));
     try {
       if (conectar) await Auth.conectar();
-      const { transacciones, precios } = await Sheets.leer();
-      pintar(transacciones, precios, 'Google Sheets');
+      const { transacciones, precios, avisos: avSheets } = await Sheets.leer();
+      pintar(transacciones, precios, 'Google Sheets', avSheets);
       $('btn-conectar').hidden = true;
       $('btn-actualizar').hidden = false;
     } catch (e) {
