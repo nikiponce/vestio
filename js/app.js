@@ -25,7 +25,13 @@
     });
   }
 
+  let hidden = false; // amounts obfuscated
+  try { hidden = localStorage.getItem('vestio.hideAmounts') === '1'; } catch (e) { /* no storage */ }
+  let lastPaint = null;
+  const MASK = '••••••';
+
   function money(v) {
+    if (hidden) return MASK;
     try { return new Intl.NumberFormat('es-ES', { style: 'currency', currency }).format(v); }
     catch (e) { return `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} ${currency}`; } // e.g. USDT
   }
@@ -55,6 +61,7 @@
   }
 
   function paint(txRows, priceRows, source, extraNotices = []) {
+    lastPaint = [txRows, priceRows, source, extraNotices];
     // A portfolio is either a transaction history or a positions snapshot (DEGIRO "Portfolio")
     const snapshot = Calculations.isSnapshot(txRows);
     let transactions = [], errors = [], normWarnings = [], priceErrors = [], positions, summary, calcWarnings;
@@ -145,7 +152,26 @@
     update();
   }
 
+  function initPrivacy() {
+    const btn = $('btn-privacy');
+    const EYE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const EYE_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19C5.6 19 2 12 2 12a18 18 0 0 1 4.1-5M9.9 5.2A9.7 9.7 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M2 2l20 20"/></svg>';
+    const update = () => {
+      btn.innerHTML = hidden ? EYE_OFF : EYE; // static markup, no user data
+      btn.setAttribute('aria-pressed', String(hidden));
+      btn.title = btn.ariaLabel = hidden ? 'Mostrar importes' : 'Ocultar importes';
+    };
+    btn.addEventListener('click', () => {
+      hidden = !hidden;
+      try { localStorage.setItem('vestio.hideAmounts', hidden ? '1' : '0'); } catch (e) { /* no storage */ }
+      update();
+      if (lastPaint) paint(...lastPaint);
+    });
+    update();
+  }
+
   initTheme();
+  initPrivacy();
   Tables.init();
   initPortfolios();
   $('btn-sample').addEventListener('click', showSample);
