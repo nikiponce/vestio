@@ -398,3 +398,16 @@ test('Trade Republic: "Producto" column gives the asset name and "Ticker" is the
   near(r.transactions[1].fee, 1);
   assert.equal(C.isSnapshot([['Fecha', 'Producto', 'Ticker', 'Tipo']]), false);
 });
+
+test('average purchase price excludes fees and follows the weighted average after a sale', () => {
+  const { positions } = calcFrom([
+    makeRow('2026-01-01', 'Compra', 10, 10, 2),
+    makeRow('2026-02-01', 'Compra', 10, 20, 2),
+    makeRow('2026-03-01', 'Venta', 5, 30, 1),
+  ]);
+  const p = positions[0];
+  near(p.avgPrice, 15);          // (100 + 200) / 20, fees not included
+  near(p.avgCost, 304 / 20);     // includes the 4 of fees
+  near(p.quantity, 15);
+  near(p.avgPrice, 15);          // selling does not change the average price
+});

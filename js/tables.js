@@ -10,6 +10,7 @@ window.Tables = (function () {
   const POSITION_COLS = [
     { k: 'asset', t: 'Activo', left: true },
     { k: 'quantity', t: 'Cantidad', f: (v, f) => f.num(v) },
+    { k: 'avgPrice', t: 'Precio medio compra', f: (v, f) => na(v, f.money) },
     { k: 'avgCost', t: 'Coste medio', f: (v, f) => f.money(v) },
     { k: 'totalCost', t: 'Invertido', f: (v, f) => f.money(v) },
     { k: 'currentPrice', t: 'Precio actual', f: (v, f) => na(v, f.money) },

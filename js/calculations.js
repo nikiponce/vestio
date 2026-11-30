@@ -312,7 +312,7 @@
         currency: 'EUR', originCurrency: currency || 'EUR', open: true,
         quantity: quantity > 0 ? quantity : null,
         currentPrice: quantity > 0 ? value / quantity : null, // already in EUR (avoids GBX, AUD… trouble)
-        value, totalCost: null, avgCost: null, realized: null, gain: null, gainPct: null, weightPct: null,
+        value, totalCost: null, avgCost: null, avgPrice: null, realized: null, gain: null, gainPct: null, weightPct: null,
       });
     }
     const totalValue = positions.reduce((s, p) => s + p.value, 0);
@@ -337,6 +337,7 @@
   function applyTransaction(pos, t, warnings) {
     if (t.type === 'buy') {
       pos.totalCost += t.amount + t.fee;
+      pos.baseCost += t.amount; // cost without fees, for the average purchase price
       pos.quantity += t.quantity;
     } else {
       let q = t.quantity;
@@ -347,15 +348,17 @@
         factor = t.quantity > 0 ? q / t.quantity : 0;
       } else if (q > pos.quantity) q = pos.quantity; // rounding difference
       const avg = pos.quantity > EPS ? pos.totalCost / pos.quantity : 0;
+      const avgBase = pos.quantity > EPS ? pos.baseCost / pos.quantity : 0;
       pos.realized += (t.amount - t.fee) * factor - avg * q;
+      pos.baseCost -= avgBase * q;
       pos.totalCost -= avg * q;
       pos.quantity -= q;
-      if (pos.quantity < EPS) { pos.quantity = 0; pos.totalCost = 0; }
+      if (pos.quantity < EPS) { pos.quantity = 0; pos.totalCost = 0; pos.baseCost = 0; }
     }
   }
 
   function newPosition(t) {
-    return { isin: t.isin, asset: t.asset, currency: t.currency, quantity: 0, totalCost: 0, realized: 0 };
+    return { isin: t.isin, asset: t.asset, currency: t.currency, quantity: 0, totalCost: 0, baseCost: 0, realized: 0 };
   }
 
   /**
@@ -416,12 +419,14 @@
       }
       const currentPrice = pr && fx != null ? pr.price * fx * k : null;
       const cost = p.totalCost * k;
+      const baseCost = p.baseCost * k;
       const value = open && currentPrice != null ? p.quantity * currentPrice : null;
       const gain = value != null ? value - cost : null;
       if (open && !pr) warnings.push(`Sin precio actual para ${p.asset} (${p.isin}).`);
       return {
         ...p, open, totalCost: cost, realized: p.realized * k, originCurrency: p.currency, currency: base,
         avgCost: open ? cost / p.quantity : 0,
+        avgPrice: open ? baseCost / p.quantity : 0, // average purchase price, fees excluded
         currentPrice, value, gain,
         gainPct: gain != null && cost > 0 ? gain / cost : null,
         weightPct: null,
