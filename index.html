@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Panel de cartera</title>
   <script>try{var t=localStorage.getItem("vestio.theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
-  <link rel="stylesheet" href="css/styles.css?v=15">
+  <link rel="stylesheet" href="css/styles.css?v=16">
 </head>
 <body>
   <header class="top">
@@ -36,6 +36,11 @@
     <section class="grid">
       <article class="card"><h2>Reparto</h2><div class="chart"><canvas id="g-allocation" role="img" aria-label="Reparto de la cartera por activo"></canvas></div></article>
       <article class="card"><h2>Rentabilidad por posición</h2><div class="chart"><canvas id="g-gain" role="img" aria-label="Rentabilidad por posición"></canvas></div></article>
+      <article class="card wide">
+        <h2>Evolución del valor de la cartera</h2>
+        <div class="chart"><canvas id="g-value" role="img" aria-label="Evolución del valor estimado de la cartera"></canvas></div>
+        <p class="note">Valor estimado: cada posición se valora al precio de su última operación hasta esa fecha; el último punto usa los precios actuales.</p>
+      </article>
       <article class="card wide"><h2>Capital invertido en el tiempo</h2><div class="chart"><canvas id="g-capital" role="img" aria-label="Evolución del capital invertido"></canvas></div></article>
     </section>
 
@@ -98,13 +103,13 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="js/config.js?v=15"></script>
-  <script src="js/sample-data.js?v=15"></script>
-  <script src="js/calculations.js?v=15"></script>
-  <script src="js/auth.js?v=15"></script>
-  <script src="js/sheets.js?v=15"></script>
-  <script src="js/charts.js?v=15"></script>
-  <script src="js/tables.js?v=15"></script>
-  <script src="js/app.js?v=15"></script>
+  <script src="js/config.js?v=16"></script>
+  <script src="js/sample-data.js?v=16"></script>
+  <script src="js/calculations.js?v=16"></script>
+  <script src="js/auth.js?v=16"></script>
+  <script src="js/sheets.js?v=16"></script>
+  <script src="js/charts.js?v=16"></script>
+  <script src="js/tables.js?v=16"></script>
+  <script src="js/app.js?v=16"></script>
 </body>
 </html>

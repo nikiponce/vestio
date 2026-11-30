@@ -470,9 +470,42 @@
     return points;
   }
 
+  /**
+   * Estimated portfolio value over time, in base currency. There are no historical prices, so each position is
+   * valued at the price of its latest trade up to that date. If `currentValue` is given (only when every open
+   * position has a current price) it is added as the final point, dated `today`.
+   * Returns [{ date, value, capital }].
+   */
+  function valueSeries(transactions, rates, currentValue, today) {
+    rates = rates || calculateRates(transactions).rates;
+    const map = new Map();
+    const lastPrice = new Map(); // isin -> price of the latest trade, in the position's currency
+    const points = [];
+    for (const t of sortTransactions(transactions)) {
+      if (!map.has(t.isin)) map.set(t.isin, newPosition(t));
+      applyTransaction(map.get(t.isin), t, []);
+      lastPrice.set(t.isin, t.price);
+      let value = 0, capital = 0;
+      map.forEach(p => {
+        const k = rates[p.currency] ?? 1;
+        value += p.quantity * lastPrice.get(p.isin) * k;
+        capital += p.totalCost * k;
+      });
+      const last = points[points.length - 1];
+      if (last && last.date === t.date) { last.value = value; last.capital = capital; }
+      else points.push({ date: t.date, value, capital });
+    }
+    if (points.length && currentValue != null && today) {
+      const last = points[points.length - 1];
+      if (last.date === today) last.value = currentValue;
+      else if (today > last.date) points.push({ date: today, value: currentValue, capital: last.capital });
+    }
+    return points;
+  }
+
   const API = {
     parseNumber, parseDate, parseType, currencyFromTicker, isSnapshot, positionsFromSnapshot,
-    normalizeRows, normalizePrices, calculatePositions, capitalSeries,
+    normalizeRows, normalizePrices, calculatePositions, capitalSeries, valueSeries,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.Calculations = API;

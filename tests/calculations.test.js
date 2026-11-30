@@ -411,3 +411,20 @@ test('average purchase price excludes fees and follows the weighted average afte
   near(p.quantity, 15);
   near(p.avgPrice, 15);          // selling does not change the average price
 });
+
+test('value series: valued at the latest trade price, plus a final point at current value', () => {
+  const t = C.normalizeRows([
+    makeRow('2026-01-01', 'Compra', 10, 10),
+    makeRow('2026-02-01', 'Compra', 10, 20),
+    makeRow('2026-03-01', 'Venta', 10, 30),
+  ]).transactions;
+  const s = C.valueSeries(t, undefined, 450, '2026-04-01');
+  assert.deepEqual(s.map(p => p.date), ['2026-01-01', '2026-02-01', '2026-03-01', '2026-04-01']);
+  near(s[0].value, 100);   // 10 × 10
+  near(s[1].value, 400);   // 20 × 20
+  near(s[2].value, 300);   // 10 × 30
+  near(s[2].capital, 150);
+  near(s[3].value, 450);   // current value
+  near(s[3].capital, 150);
+  assert.equal(C.valueSeries(t, undefined, null, '2026-04-01').length, 3);
+});

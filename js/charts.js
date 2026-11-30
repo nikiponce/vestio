@@ -11,8 +11,8 @@ window.Charts = (function () {
     charts[id] = new Chart(document.getElementById(id), config);
   }
 
-  function render(positions, series, fmt) {
-    last = [positions, series, fmt];
+  function render(positions, series, valueSeries, fmt) {
+    last = [positions, series, valueSeries, fmt];
     if (typeof Chart === 'undefined') return;
     Chart.defaults.color = css('--muted');
     Chart.defaults.borderColor = css('--line');
@@ -64,6 +64,22 @@ window.Charts = (function () {
       },
       options: {
         plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => fmt.money(c.parsed.y) } } },
+        scales: { y: { beginAtZero: true, ticks: { callback: (v) => fmt.money(v) } } },
+      },
+    });
+
+    create('g-value', {
+      type: 'line',
+      data: {
+        labels: valueSeries.map(p => p.date),
+        datasets: [
+          { label: 'Valor estimado', data: valueSeries.map(p => p.value), borderColor: PALETTE[1], backgroundColor: PALETTE[1] + '22', fill: true, pointRadius: 3, tension: 0.2 },
+          { label: 'Capital invertido', data: valueSeries.map(p => p.capital), borderColor: PALETTE[0], borderDash: [6, 4], pointRadius: 0, stepped: true },
+        ],
+      },
+      options: {
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmt.money(c.parsed.y)}` } } },
         scales: { y: { beginAtZero: true, ticks: { callback: (v) => fmt.money(v) } } },
       },
     });

@@ -78,7 +78,12 @@
     colorize($('k-gain-pct'), summary.gain);
     colorize($('k-realized'), summary.realized);
 
-    Charts.render(positions, Calculations.capitalSeries(transactions, summary.rates), fmt);
+    // The latest point uses current prices, but only if every open position has one
+    const allPriced = positions.filter(p => p.open).every(p => p.value != null);
+    const today = new Date();
+    const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    Charts.render(positions, Calculations.capitalSeries(transactions, summary.rates),
+      Calculations.valueSeries(transactions, summary.rates, allPriced && positions.some(p => p.open) ? summary.totalValue : null, todayIso), fmt);
     Tables.load(positions, transactions, fmt);
 
     const notices = [
