@@ -159,15 +159,15 @@ test('common format: headers in another order and row number', () => {
 
 test('Quantfury: operations with parentheses and time; the key is the instrument', () => {
   const r = C.normalizeRows([QF_HEADER,
-    ['2025-10-23 9:05', 108, 'Cerrada', 'NKE', 'USD', 'Compra (apertura)', '143.885', '69.50', '10.00', '10.00', '', ''],
-    ['2025-10-23 14:31', 108, 'Cerrada', 'NKE', 'USD', 'Venta (cierre)', '143.885', '68.80', '10.00', '10.00', '-0.10', '-0.10'],
+    ['2024-03-05 9:05', 901, 'Cerrada', 'ZETA', 'USD', 'Compra (apertura)', '250.125', '40.00', '10.00', '10.00', '', ''],
+    ['2024-03-05 14:31', 901, 'Cerrada', 'ZETA', 'USD', 'Venta (cierre)', '250.125', '39.60', '10.00', '10.00', '-0.10', '-0.10'],
   ]);
   assert.equal(r.errors.length, 0);
   const [c, v] = r.transactions;
   assert.equal(c.type, 'buy'); assert.equal(v.type, 'sell');
-  assert.equal(c.isin, 'NKE');
+  assert.equal(c.isin, 'ZETA');
   assert.equal(c.time, '09:05');
-  near(c.quantity, 0.143885);          // mangled "143.885" -> 0.143885
+  near(c.quantity, 0.250125);          // mangled "250.125" -> 0.250125
   near(v.amount, 9.90);               // sale: amount (cost) + pnl = proceeds
   const pos = C.calculatePositions(r.transactions, {}).positions[0];
   near(pos.realized, -0.10);          // matches Quantfury's pnl
@@ -176,17 +176,17 @@ test('Quantfury: operations with parentheses and time; the key is the instrument
 
 test('Quantfury: price turned into a date by Sheets is deduced from the amount', () => {
   const r = C.normalizeRows([QF_HEADER,
-    ['2026-09-08 15:57', 33, 'Cerrada', 'TME', 'USD', 'Compra (apertura)', '18.541.409', '46.273,00 €', '150.00', '150.00', '', ''],
+    ['2024-06-11 15:57', 902, 'Cerrada', 'KAPPA', 'USD', 'Compra (apertura)', '12.345.678', '31.500,00 €', '100.00', '100.00', '', ''],
   ]);
-  near(r.transactions[0].quantity, 18.541409);
-  near(r.transactions[0].price, 150 / 18.541409);
+  near(r.transactions[0].quantity, 12.345678);
+  near(r.transactions[0].price, 100 / 12.345678);
 });
 
 test('Quantfury: crypto with 8 decimals', () => {
   const r = C.normalizeRows([QF_HEADER,
-    ['2025-10-16 9:34', 110, 'Cerrada', 'BTC/USDT', 'USDT', 'Compra (apertura)', '9.063', '110339.01', '10.00', '10.00', '', ''],
+    ['2024-02-16 9:34', 903, 'Cerrada', 'COIN/USDT', 'USDT', 'Compra (apertura)', '4.512', '221631.00', '10.00', '10.00', '', ''],
   ]);
-  near(r.transactions[0].quantity, 0.00009063);
+  near(r.transactions[0].quantity, 0.00004512);
 });
 
 test('correct quantities are left alone and raise no warnings', () => {
@@ -210,47 +210,47 @@ test('several currencies: conversion to USD with the rate implied by importe_usd
 
 test('prices: headers and double indexing by isin and instrument', () => {
   const { prices } = C.normalizePrices([
-    ['instrumento', 'ticker', 'precio_actual', 'fecha_precio'], ['NKE', 'NKE', 70.5, '']]);
-  assert.equal(prices.NKE.price, 70.5);
+    ['instrumento', 'ticker', 'precio_actual', 'fecha_precio'], ['ZETA', 'ZETA', 70.5, '']]);
+  assert.equal(prices.ZETA.price, 70.5);
   const p2 = C.normalizePrices([['isin', 'instrumento', 'precio_actual'], ['ie1', 'Fondo', 5]]).prices;
   assert.equal(p2.IE1.price, 5);
   assert.equal(p2.FONDO.price, 5);
 });
 
-test('Quantfury: prefers 6 decimals even if another scale also matches the amount (CA case)', () => {
+test('Quantfury: prefers 6 decimals even if another scale also matches the amount (DELTA case)', () => {
   const r = C.normalizeRows([QF_HEADER,
-    ['2026-01-20 15:09', 101, 'Cerrada', 'CA', 'EUR', 'Compra (apertura)', '3.633.721', '13.760,00 €', '50.00', '58.63', '', ''],
+    ['2024-04-20 15:09', 904, 'Cerrada', 'DELTA', 'EUR', 'Compra (apertura)', '4.271.093', '11.700,00 €', '50.00', '58.63', '', ''],
   ]);
-  near(r.transactions[0].quantity, 3.633721);
-  near(r.transactions[0].price, 13.76);
+  near(r.transactions[0].quantity, 4.271093);
+  near(r.transactions[0].price, 11.7);
 });
 
 test('prices: "nombre / ticker / precio actual" headers and ticker with exchange', () => {
   const { prices, errors } = C.normalizePrices([
     ['nombre', 'ticker', 'precio actual'],
-    ['NVIDIA', 'NASDAQ:NVDA', 180.5],
-    ['Carrefour', 'EPA:CA', '15,20'],
+    ['Gamma Corp', 'NASDAQ:GAMA', 180.5],
+    ['Delta SA', 'EPA:DELTA', '15,20'],
   ]);
   assert.equal(errors.length, 0);
-  assert.equal(prices.NVDA.price, 180.5);   // ticker without the exchange
-  assert.equal(prices.NVIDIA.price, 180.5); // name
-  assert.equal(prices['EPA:CA'].price, 15.2);
-  assert.equal(prices.CA.price, 15.2);
+  assert.equal(prices.GAMA.price, 180.5);   // ticker without the exchange
+  assert.equal(prices['GAMMA CORP'].price, 180.5); // name
+  assert.equal(prices['EPA:DELTA'].price, 15.2);
+  assert.equal(prices.DELTA.price, 15.2);
 });
 
-test('Sheets API: quantities as integers without decimals (BTC is not 9063)', () => {
+test('Sheets API: quantities as integers without decimals (COIN is not 4512)', () => {
   const r = C.normalizeRows([QF_HEADER,
-    ['2025-10-16 9:34', 110, 'Cerrada', 'BTC/USDT', 'USDT', 'Compra (apertura)', 9063, 110339.01, 10, 10, '', ''],
-    ['2026-01-07 15:10', 1, 'Abierta', 'NVO', 'USD', 'Compra (apertura)', 1040763, 57.65, 60, 60, '', ''],
-    ['2026-01-20 15:09', 101, 'Abierta', 'CA', 'EUR', 'Compra (apertura)', 3633721, 13760, 50, 58.63, '', ''],
-    ['2026-09-08 15:57', 33, 'Abierta', 'TME', 'USD', 'Compra (apertura)', 18541409, 46273, 150, 150, '', ''],
+    ['2024-02-16 9:34', 903, 'Cerrada', 'COIN/USDT', 'USDT', 'Compra (apertura)', 4512, 221631, 10, 10, '', ''],
+    ['2024-01-07 15:10', 905, 'Abierta', 'OMEGA', 'USD', 'Compra (apertura)', 2500250, 24, 60, 60, '', ''],
+    ['2024-04-20 15:09', 904, 'Abierta', 'DELTA', 'EUR', 'Compra (apertura)', 4271093, 11700, 50, 58.63, '', ''],
+    ['2024-06-11 15:57', 902, 'Abierta', 'KAPPA', 'USD', 'Compra (apertura)', 12345678, 31500, 100, 100, '', ''],
   ]);
-  const [btc, nvo, ca, tme] = r.transactions;
-  near(btc.quantity, 0.00009063);
-  near(nvo.quantity, 1.040763);
-  near(ca.quantity, 3.633721);
-  near(ca.price, 13.76);
-  near(tme.quantity, 18.541409);   // lost price: deduced from the amount
+  const [coin, omega, delta, kappa] = r.transactions;
+  near(coin.quantity, 0.00004512);
+  near(omega.quantity, 2.50025);
+  near(delta.quantity, 4.271093);
+  near(delta.price, 11.7);
+  near(kappa.quantity, 12.345678);   // lost price: deduced from the amount
 });
 
 test('legitimate integer quantities are left alone', () => {
@@ -263,9 +263,9 @@ test('legitimate integer quantities are left alone', () => {
 
 const TR_HEADER = ['Fecha', 'Ticker (Google Finance)', 'Tipo', 'Importe operación (€)', 'Precio (€)', 'Comisión (€)'];
 const TR_ROWS = [TR_HEADER,
-  ['16/07/2026', 'NASDAQ:ASTS', 'Compra', '600,00 €', '51,90 €', '1,00 €'],
-  ['04/08/2026', 'NASDAQ:ASTS', 'Venta', '200,00 €', '61,30 €', '1,00 €'],
-  ['20/08/2026', 'NASDAQ:ASTS', 'Compra', '300,00 €', '54,70 €', '1,00 €'],
+  ['10/03/2024', 'NASDAQ:NOVA', 'Compra', '500,00 €', '41,50 €', '1,00 €'],
+  ['22/04/2024', 'NASDAQ:NOVA', 'Venta', '150,00 €', '47,20 €', '1,00 €'],
+  ['15/05/2024', 'NASDAQ:NOVA', 'Compra', '250,00 €', '43,10 €', '1,00 €'],
 ];
 
 test('Trade Republic: no quantity column, deduced from amount / price', () => {
@@ -273,54 +273,54 @@ test('Trade Republic: no quantity column, deduced from amount / price', () => {
   assert.equal(r.errors.length, 0);
   assert.equal(r.warnings.length, 0);
   const [c1, v, c2] = r.transactions;
-  assert.equal(c1.date, '2026-07-16');
-  assert.equal(c1.isin, 'NASDAQ:ASTS');
+  assert.equal(c1.date, '2024-03-10');
+  assert.equal(c1.isin, 'NASDAQ:NOVA');
   assert.equal(c1.currency, 'EUR');
-  near(c1.quantity, 600 / 51.9);
+  near(c1.quantity, 500 / 41.5);
   near(c1.fee, 1);
-  near(v.quantity, 200 / 61.3);
-  near(c2.amount, 300);
+  near(v.quantity, 150 / 47.2);
+  near(c2.amount, 250);
 });
 
 test('Trade Republic: same values when the API returns numbers', () => {
-  const r = C.normalizeRows([TR_HEADER, ['16/07/2026', 'NASDAQ:ASTS', 'Compra', 600, 51.9, 1]]);
-  near(r.transactions[0].quantity, 600 / 51.9);
+  const r = C.normalizeRows([TR_HEADER, ['10/03/2024', 'NASDAQ:NOVA', 'Compra', 500, 41.5, 1]]);
+  near(r.transactions[0].quantity, 500 / 41.5);
 });
 
 test('Trade Republic: average cost and realized result with fees', () => {
   const { positions } = C.calculatePositions(C.normalizeRows(TR_ROWS).transactions, {});
   const p = positions[0];
-  const q1 = 600 / 51.9, qv = 200 / 61.3, q2 = 300 / 54.7;
-  const medio = 601 / q1;
-  near(p.realized, 199 - medio * qv);
+  const q1 = 500 / 41.5, qv = 150 / 47.2, q2 = 250 / 43.1;
+  const avg = 501 / q1;
+  near(p.realized, 149 - avg * qv);
   near(p.quantity, q1 - qv + q2);
-  near(p.totalCost, 601 - medio * qv + 301);
+  near(p.totalCost, 501 - avg * qv + 251);
 });
 
 test('currency deduced from the ticker', () => {
-  assert.equal(C.currencyFromTicker('NASDAQ:ASTS'), 'USD');
-  assert.equal(C.currencyFromTicker('EPA:CA'), 'EUR');
+  assert.equal(C.currencyFromTicker('NASDAQ:NOVA'), 'USD');
+  assert.equal(C.currencyFromTicker('EPA:DELTA'), 'EUR');
   assert.equal(C.currencyFromTicker('CURRENCY:BTCUSD'), 'USD');
   assert.equal(C.currencyFromTicker('CURRENCY:HYPEUSD'), 'USD');
-  assert.equal(C.currencyFromTicker('ASTS'), null);
+  assert.equal(C.currencyFromTicker('NOVA'), null);
 });
 
 test('USD price of a EUR position: converted with CURRENCY:USDEUR', () => {
-  const tx = C.normalizeRows([TR_HEADER, ['16/07/2026', 'NASDAQ:ASTS', 'Compra', 500, 50, 0]]).transactions;
+  const tx = C.normalizeRows([TR_HEADER, ['10/03/2024', 'NASDAQ:NOVA', 'Compra', 500, 50, 0]]).transactions;
   const { prices } = C.normalizePrices([['nombre', 'ticker', 'precio actual'],
-    ['ASTS', 'NASDAQ:ASTS', 66], ['USD/EUR', 'CURRENCY:USDEUR', 0.9]]);
+    ['NOVA', 'NASDAQ:NOVA', 66], ['USD/EUR', 'CURRENCY:USDEUR', 0.9]]);
   const r = C.calculatePositions(tx, prices);
   near(r.positions[0].currentPrice, 59.4);
   near(r.summary.totalValue, 10 * 59.4);
   assert.equal(r.warnings.length, 0);
   // also with the inverse rate
-  const inv = C.normalizePrices([['nombre', 'ticker', 'precio actual'], ['ASTS', 'NASDAQ:ASTS', 66], ['x', 'CURRENCY:EURUSD', 1 / 0.9]]).prices;
+  const inv = C.normalizePrices([['nombre', 'ticker', 'precio actual'], ['NOVA', 'NASDAQ:NOVA', 66], ['x', 'CURRENCY:EURUSD', 1 / 0.9]]).prices;
   near(C.calculatePositions(tx, inv).positions[0].currentPrice, 59.4);
 });
 
 test('without the rate it is not valued and a warning is raised (better than a wrong value)', () => {
-  const tx = C.normalizeRows([TR_HEADER, ['16/07/2026', 'NASDAQ:ASTS', 'Compra', 500, 50, 0]]).transactions;
-  const { prices } = C.normalizePrices([['nombre', 'ticker', 'precio actual'], ['ASTS', 'NASDAQ:ASTS', 66]]);
+  const tx = C.normalizeRows([TR_HEADER, ['10/03/2024', 'NASDAQ:NOVA', 'Compra', 500, 50, 0]]).transactions;
+  const { prices } = C.normalizePrices([['nombre', 'ticker', 'precio actual'], ['NOVA', 'NASDAQ:NOVA', 66]]);
   const r = C.calculatePositions(tx, prices);
   assert.equal(r.positions[0].value, null);
   assert.ok(r.warnings.some(a => a.includes('CURRENCY:USDEUR')));
@@ -328,25 +328,25 @@ test('without the rate it is not valued and a warning is raised (better than a w
 
 test('Quantfury unchanged: USDT priced in USD and EUR on a European exchange need no rate', () => {
   const tx = C.normalizeRows([QF_HEADER,
-    ['2026-01-01 10:00', 1, 'Abierta', 'BTC/USDT', 'USDT', 'Compra (apertura)', 100000, 100000, 100, 100, '', ''],
-    ['2026-01-01 10:00', 2, 'Abierta', 'CA', 'EUR', 'Compra (apertura)', 10000000, 10, 100, 110, '', ''],
+    ['2026-01-01 10:00', 1, 'Abierta', 'COIN/USDT', 'USDT', 'Compra (apertura)', 100000, 100000, 100, 100, '', ''],
+    ['2026-01-01 10:00', 2, 'Abierta', 'DELTA', 'EUR', 'Compra (apertura)', 10000000, 10, 100, 110, '', ''],
   ]).transactions;
   const { prices } = C.normalizePrices([['nombre', 'ticker', 'precio actual'],
-    ['BTC/USDT', 'CURRENCY:BTCUSD', 120000], ['CA', 'EPA:CA', 12]]);
+    ['COIN/USDT', 'CURRENCY:COINUSD', 120000], ['DELTA', 'EPA:DELTA', 12]]);
   const r = C.calculatePositions(tx, prices);
   assert.equal(r.warnings.filter(a => a.includes('Falta el cambio')).length, 0);
-  near(r.positions.find(p => p.isin === 'BTC/USDT').value, 120);
-  near(r.positions.find(p => p.isin === 'CA').value, 120 * 1.1);
+  near(r.positions.find(p => p.isin === 'COIN/USDT').value, 120);
+  near(r.positions.find(p => p.isin === 'DELTA').value, 120 * 1.1);
 });
 
 // ---------- DEGIRO: positions snapshot ----------
 
 const DEGIRO_ROWS = [
   ['Producto', 'Symbol/ISIN', 'Cantidad', 'Precio de', 'Valor local', '', 'Valor en EUR'],
-  ['CASH & CASH FUND & FTX CASH (EUR)', '', '', '', 'EUR', '1608,15', '1608,15'],
+  ['CASH & CASH FUND & FTX CASH (EUR)', '', '', '', 'EUR', '1000,00', '1000,00'],
   ['CASH & CASH FUND & FTX CASH (USD)', '', '', '', 'USD', '-0,00', '-0,00'],
-  ['ALANTRA PARTNERS', 'ES0126501131', '185', '8,82', 'EUR', '1631,70', '1631,70'],
-  ['GLENCORE PLC', 'JE00B4T3BW64', '178', '465,85', 'GBX', '82921,30', '993,23'],
+  ['ALPHA PARTNERS', 'ES0000000001', '100', '9,50', 'EUR', '950,00', '950,00'],
+  ['BETA MINING PLC', 'JE0000000002', '120', '310,00', 'GBX', '37200,00', '430,50'],
 ];
 
 test('DEGIRO: detected as a snapshot, not as transactions', () => {
@@ -359,13 +359,13 @@ test('DEGIRO: detected as a snapshot, not as transactions', () => {
 test('DEGIRO: positions, cash and EUR value', () => {
   const r = C.positionsFromSnapshot(DEGIRO_ROWS);
   assert.equal(r.errors.length, 0);
-  assert.deepEqual(r.positions.map(p => p.asset), ['Efectivo (EUR)', 'ALANTRA PARTNERS', 'GLENCORE PLC']); // zero USD cash excluded
-  near(r.summary.totalValue, 1608.15 + 1631.70 + 993.23);
-  const glen = r.positions[2];
-  assert.equal(glen.isin, 'JE00B4T3BW64');
-  near(glen.quantity, 178);
-  near(glen.currentPrice, 993.23 / 178);  // in EUR, not pence
-  assert.equal(glen.originCurrency, 'GBX');
+  assert.deepEqual(r.positions.map(p => p.asset), ['Efectivo (EUR)', 'ALPHA PARTNERS', 'BETA MINING PLC']); // zero USD cash excluded
+  near(r.summary.totalValue, 1000 + 950 + 430.5);
+  const beta = r.positions[2];
+  assert.equal(beta.isin, 'JE0000000002');
+  near(beta.quantity, 120);
+  near(beta.currentPrice, 430.5 / 120);  // in EUR, not pence
+  assert.equal(beta.originCurrency, 'GBX');
   assert.equal(r.positions[0].quantity, null);
   near(r.positions.reduce((s, p) => s + p.weightPct, 0), 1);
 });
@@ -380,21 +380,21 @@ test('DEGIRO: without cost data, everything derived is null', () => {
 });
 
 test('DEGIRO: same results with the numbers returned by the API', () => {
-  const r = C.positionsFromSnapshot([DEGIRO_ROWS[0], ['GLENCORE PLC', 'JE00B4T3BW64', 178, 465.85, 'GBX', 82921.3, 993.23]]);
-  near(r.summary.totalValue, 993.23);
+  const r = C.positionsFromSnapshot([DEGIRO_ROWS[0], ['BETA MINING PLC', 'JE0000000002', 120, 310, 'GBX', 37200, 430.5]]);
+  near(r.summary.totalValue, 430.5);
 });
 
 test('Trade Republic: "Producto" column gives the asset name and "Ticker" is the key', () => {
   const r = C.normalizeRows([
     ['Fecha', 'Producto', 'Ticker', 'Tipo', 'Importe operación (€)', 'Precio (€)', 'Comisión (€)'],
-    ['16/07/2026', 'Asts', 'NASDAQ:ASTS', 'Compra', '600.00 €', '51.90 €', '1.00 €'],
-    ['04/08/2026', 'Asts', 'NASDAQ:ASTS', 'Venta', '200.00 €', '61.30 €', '1.00 €'],
+    ['10/03/2024', 'Nova', 'NASDAQ:NOVA', 'Compra', '500.00 €', '41.50 €', '1.00 €'],
+    ['22/04/2024', 'Nova', 'NASDAQ:NOVA', 'Venta', '150.00 €', '47.20 €', '1.00 €'],
   ]);
   assert.equal(r.errors.length, 0);
   assert.equal(r.warnings.length, 0);
-  assert.equal(r.transactions[0].asset, 'Asts');
-  assert.equal(r.transactions[0].isin, 'NASDAQ:ASTS');
-  near(r.transactions[0].quantity, 600 / 51.9);
+  assert.equal(r.transactions[0].asset, 'Nova');
+  assert.equal(r.transactions[0].isin, 'NASDAQ:NOVA');
+  near(r.transactions[0].quantity, 500 / 41.5);
   near(r.transactions[1].fee, 1);
   assert.equal(C.isSnapshot([['Fecha', 'Producto', 'Ticker', 'Tipo']]), false);
 });

@@ -87,7 +87,7 @@
     SWX: 'CHF', TSE: 'CAD', TYO: 'JPY', HKG: 'HKD', STO: 'SEK', CPH: 'DKK',
   };
 
-  /** "NASDAQ:ASTS" -> USD, "EPA:CA" -> EUR, "CURRENCY:BTCUSD" -> USD. null if it cannot be deduced. */
+  /** "NASDAQ:NOVA" -> USD, "EPA:DELTA" -> EUR, "CURRENCY:BTCUSD" -> USD. null if it cannot be deduced. */
   function currencyFromTicker(ticker) {
     const m = String(ticker || '').trim().toUpperCase().match(/^([A-Z]+):(.+)$/);
     if (!m) return null;
@@ -261,7 +261,7 @@
     for (let i = start; i < rows.length; i++) {
       const r = rows[i];
       if (isEmptyRow(r)) continue;
-      // Indexed by isin, instrument/name, ticker and ticker without exchange ("NASDAQ:NVDA" -> "NVDA")
+      // Indexed by isin, instrument/name, ticker and ticker without exchange ("NASDAQ:GAMA" -> "GAMA")
       const ticker = String(g(r, 'ticker') == null ? '' : g(r, 'ticker')).trim();
       const keys = [...new Set([g(r, 'isin'), g(r, 'instrument'), ticker, ticker.split(':').pop()]
         .map(v => String(v == null ? '' : v).trim().toUpperCase()).filter(Boolean))];

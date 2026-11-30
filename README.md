@@ -34,7 +34,7 @@ El panel lee desde la **fila 1** y localiza las columnas por su **nombre**, no p
 
 - No hay columna de cantidad: se calcula como importe / precio.
 - El importe no incluye la comisión: una compra cuesta importe + comisión y una venta ingresa importe − comisión.
-- La divisa es EUR. La posición se identifica por el ticker (`NASDAQ:ASTS`).
+- La divisa es EUR. La posición se identifica por el ticker (`NASDAQ:NOVA`).
 
 **Antiguo**: `Fecha, Tipo, Activo, ISIN, Cantidad, Precio, Importe, Comisión, Moneda` (con o sin cabecera).
 
