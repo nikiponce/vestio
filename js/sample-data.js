@@ -1,8 +1,8 @@
-/* Datos de ejemplo en el formato común de la hoja (cabeceras en la fila 1).
-   Transacciones: fecha_utc, instrumento, isin, divisa, operacion, cantidad, precio, importe_divisa, comision
-   Precios:       isin, ticker, precio_actual, fecha_precio */
-window.DATOS_EJEMPLO = {
-  transacciones: [
+/* Sample data in the sheet's common format (headers in row 1; header names are the sheet's own Spanish names).
+   Transactions: fecha_utc, instrumento, isin, divisa, operacion, cantidad, precio, importe_divisa, comision
+   Prices:       isin, ticker, precio_actual, fecha_precio */
+window.SAMPLE_DATA = {
+  transactions: [
     ['fecha_utc', 'instrumento', 'isin', 'divisa', 'operacion', 'cantidad', 'precio', 'importe_divisa', 'comision'],
     ['2025-01-15', 'iShares Core MSCI World', 'IE00B4L5Y983', 'EUR', 'Compra', 5, 80.20, 401.00, 1],
     ['2025-02-14', 'iShares Core MSCI World', 'IE00B4L5Y983', 'EUR', 'Compra', 4, 82.41, 329.64, 1],
@@ -18,7 +18,7 @@ window.DATOS_EJEMPLO = {
     ['2026-01-12', 'Vanguard FTSE All-World', 'IE00BK5BQT80', 'EUR', 'Compra', 5, 124.10, 620.50, 1],
     ['2026-02-16', 'iShares Core MSCI World', 'IE00B4L5Y983', 'EUR', 'Compra', 6, 91.00, 546.00, 1],
   ],
-  precios: [
+  prices: [
     ['isin', 'ticker', 'precio_actual', 'fecha_precio'],
     ['IE00B4L5Y983', 'EUNL', 93.40, '2026-03-20'],
     ['IE00BK5BQT80', 'VWCE', 127.60, '2026-03-20'],

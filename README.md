@@ -30,7 +30,7 @@ El panel lee desde la **fila 1** y localiza las columnas por su **nombre**, no p
 - Si Google Sheets estropeó `cantidad` o `precio` con la configuración regional (`1.040.763`, `13.760,00 €`), se reconstruyen a partir del importe y se avisa en pantalla. Para evitarlo, importa el CSV con la configuración regional de la hoja en "Reino Unido/EE. UU.".
 - Con varias divisas, los importes se convierten a USD con el cambio implícito en `importe_usd` de la última operación de cada divisa.
 
-**Trade Republic**: `Fecha, Ticker (Google Finance), Tipo, Importe operación (€), Precio (€), Comisión (€)`.
+**Trade Republic**: `Fecha, Producto, Ticker, Tipo, Importe operación (€), Precio (€), Comisión (€)` (`Producto` es el nombre que se muestra; también vale la cabecera antigua sin esa columna: `Fecha, Ticker (Google Finance), Tipo, …`).
 
 - No hay columna de cantidad: se calcula como importe / precio.
 - El importe no incluye la comisión: una compra cuesta importe + comisión y una venta ingresa importe − comisión.
@@ -46,7 +46,17 @@ El precio se entiende en la divisa de la bolsa del ticker (`NASDAQ:` → USD, `E
 
 ## Carteras
 
-Cada bróker va en su propia pestaña de la hoja y se declara en `CARTERAS` (`js/config.js`) con su nombre y el `gid` de la pestaña (o `pestana` con su nombre exacto). El selector **Cartera** de la cabecera cambia de una a otra; la elección se recuerda en el navegador. La pestaña de precios es común.
+Cada bróker va en su propia pestaña de la hoja y se declara en `PORTFOLIOS` (`js/config.js`) con su nombre y el `gid` de la pestaña (o `tab` con su nombre exacto). El selector **Cartera** de la cabecera cambia de una a otra; la elección se recuerda en el navegador. La pestaña de precios es común.
+
+## Plantilla
+
+El botón **Descargar plantilla** (o `template/vestio-template.xlsx`) trae las pestañas `Quantfury`, `Trade Republic` y `Degiro` con sus cabeceras, y `Precios` con las fórmulas:
+
+- `A2`: `={"CURRENCY:USDEUR"; UNIQUE(FILTER(Quantfury!D2:D, Quantfury!D2:D<>"")); UNIQUE(FILTER('Trade Republic'!C2:C, 'Trade Republic'!C2:C<>""))}` (el cambio USD→EUR más los instrumentos de cada pestaña, sin repetir).
+- `B`: ticker (por defecto igual que `A`; sobrescríbelo si el ticker de Google Finance es distinto, p. ej. `CURRENCY:BTCUSD`).
+- `C`: `=IFERROR(GOOGLEFINANCE(B2), "")`. `D`: fecha de hoy cuando hay precio.
+
+Las fórmulas están en sintaxis de Google Sheets: sube el archivo a Drive y ábrelo como hoja de Google. Se regenera con `python3 scripts/build-template.py`. Degiro no necesita precios (su exportación ya trae el valor en EUR).
 
 ## Conectar con tu hoja
 
@@ -57,4 +67,4 @@ Cada bróker va en su propia pestaña de la hoja y se declara en `CARTERAS` (`js
 
 ## Tests
 
-`node --test tests/` (los cálculos están en `js/calculos.js`).
+`node --test tests/` (los cálculos están en `js/calculations.js`).

@@ -1,17 +1,17 @@
-/* Configuración pública (no hay secretos: el CLIENT_ID de OAuth es público por diseño).
-   Mientras CLIENT_ID o SPREADSHEET_ID estén vacíos, el panel usa datos de ejemplo. */
+/* Public configuration (no secrets: the OAuth CLIENT_ID is public by design).
+   While CLIENT_ID or SPREADSHEET_ID are empty, the dashboard uses sample data. */
 window.CONFIG = {
   CLIENT_ID: '206375945000-7id0fujnbeuo34b0ok1ot2b0afohn9ds.apps.googleusercontent.com',
   SPREADSHEET_ID: '1gGto31iid1WMoyV9gsY7XNAZIwReJ13kJecv5y_nE38',
   SCOPE: 'https://www.googleapis.com/auth/spreadsheets.readonly',
-  // Carteras: una pestaña de la hoja por bróker. Cada una se localiza por su gid (el número tras "gid=" en la
-  // URL al abrir la pestaña) o, si no lo pones, por el nombre exacto de la pestaña.
-  CARTERAS: [
-    { nombre: 'Quantfury', gid: 1449117719 },
-    { nombre: 'Trade Republic', pestana: 'Trade Republic' },
-    { nombre: 'Degiro', pestana: 'Degiro' },
+  // Portfolios: one sheet tab per broker. Each is located by its gid (the number after "gid=" in the URL when
+  // the tab is open) or, if omitted, by the exact tab name (`tab`).
+  PORTFOLIOS: [
+    { name: 'Quantfury', gid: 1449117719 },
+    { name: 'Trade Republic', tab: 'Trade Republic' },
+    { name: 'Degiro', tab: 'Degiro' },
   ],
-  // Pestaña de precios, compartida por todas las carteras (gid de su URL; si lo dejas vacío se usa TAB_PRECIOS).
-  GID_PRECIOS: 108227344,
-  TAB_PRECIOS: 'Precios',
+  // Prices tab, shared by all portfolios (gid from its URL; if empty, PRICES_TAB is used).
+  PRICES_GID: 108227344,
+  PRICES_TAB: 'Precios',
 };

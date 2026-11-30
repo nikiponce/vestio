@@ -4,62 +4,65 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Panel de cartera</title>
-  <link rel="stylesheet" href="css/estilos.css?v=11">
+  <script>try{var t=localStorage.getItem("vestio.theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+  <link rel="stylesheet" href="css/styles.css?v=14">
 </head>
 <body>
   <header class="top">
     <div>
       <h1>Panel de cartera</h1>
-      <p class="sub" id="estado">Cargando…</p>
+      <p class="sub" id="status">Cargando…</p>
     </div>
-    <div class="acciones">
-      <label class="cartera" id="lbl-cartera" hidden>Cartera <select id="sel-cartera"></select></label>
-      <button id="btn-conectar" type="button">Conectar con Google</button>
-      <button id="btn-actualizar" type="button" hidden>Actualizar datos</button>
-      <button id="btn-demo" type="button" class="sec">Datos de ejemplo</button>
+    <div class="actions">
+      <label class="portfolio" id="lbl-portfolio" hidden>Cartera <select id="sel-portfolio"></select></label>
+      <button id="btn-connect" type="button">Conectar con Google</button>
+      <button id="btn-refresh" type="button" hidden>Actualizar datos</button>
+      <button id="btn-sample" type="button" class="secondary">Datos de ejemplo</button>
+      <a class="button secondary" href="template/vestio-template.xlsx" download>Descargar plantilla</a>
+      <button id="btn-theme" type="button" class="icon" aria-pressed="false"></button>
     </div>
   </header>
 
   <main>
-    <div id="avisos" class="avisos" role="status" aria-live="polite" hidden></div>
+    <div id="notices" class="notices" role="status" aria-live="polite" hidden></div>
 
     <section class="kpis" aria-label="Resumen">
-      <article class="kpi"><span>Valor total</span><strong id="k-valor">–</strong></article>
+      <article class="kpi"><span>Valor total</span><strong id="k-value">–</strong></article>
       <article class="kpi"><span>Capital invertido</span><strong id="k-capital">–</strong></article>
-      <article class="kpi"><span>Rentabilidad latente</span><strong id="k-rent">–</strong><small id="k-rent-pct"></small></article>
-      <article class="kpi"><span>Resultado realizado</span><strong id="k-real">–</strong></article>
+      <article class="kpi"><span>Rentabilidad latente</span><strong id="k-gain">–</strong><small id="k-gain-pct"></small></article>
+      <article class="kpi"><span>Resultado realizado</span><strong id="k-realized">–</strong></article>
     </section>
 
     <section class="grid">
-      <article class="card"><h2>Reparto</h2><div class="chart"><canvas id="g-reparto" role="img" aria-label="Reparto de la cartera por activo"></canvas></div></article>
-      <article class="card"><h2>Rentabilidad por posición</h2><div class="chart"><canvas id="g-rent" role="img" aria-label="Rentabilidad por posición"></canvas></div></article>
-      <article class="card ancho"><h2>Capital invertido en el tiempo</h2><div class="chart"><canvas id="g-evol" role="img" aria-label="Evolución del capital invertido"></canvas></div></article>
+      <article class="card"><h2>Reparto</h2><div class="chart"><canvas id="g-allocation" role="img" aria-label="Reparto de la cartera por activo"></canvas></div></article>
+      <article class="card"><h2>Rentabilidad por posición</h2><div class="chart"><canvas id="g-gain" role="img" aria-label="Rentabilidad por posición"></canvas></div></article>
+      <article class="card wide"><h2>Capital invertido en el tiempo</h2><div class="chart"><canvas id="g-capital" role="img" aria-label="Evolución del capital invertido"></canvas></div></article>
     </section>
 
     <section class="card">
       <h2>Posiciones</h2>
-      <div class="tabla-wrap"><table id="t-pos"></table></div>
+      <div class="table-wrap"><table id="t-pos"></table></div>
     </section>
 
     <section class="card">
       <h2>Transacciones</h2>
-      <form class="filtros" id="filtros" onsubmit="return false">
-        <label>Activo <select id="f-activo"><option value="">Todos</option></select></label>
-        <label>Tipo <select id="f-tipo"><option value="">Todos</option><option>Compra</option><option>Venta</option></select></label>
+      <form class="filters" id="filters" onsubmit="return false">
+        <label>Activo <select id="f-asset"><option value="">Todos</option></select></label>
+        <label>Tipo <select id="f-type"><option value="">Todos</option><option value="buy">Compra</option><option value="sell">Venta</option></select></label>
         <label>Periodo
-          <select id="f-periodo">
+          <select id="f-period">
             <option value="">Todo</option>
-            <option value="mes">Este mes</option>
-            <option value="mes-ant">Mes anterior</option>
+            <option value="month">Este mes</option>
+            <option value="last-month">Mes anterior</option>
             <option value="3m">Últimos 3 meses</option>
             <option value="12m">Últimos 12 meses</option>
-            <option value="anio">Este año</option>
-            <option value="anio-ant">Año anterior</option>
+            <option value="year">Este año</option>
+            <option value="last-year">Año anterior</option>
           </select>
         </label>
-        <label>Año <select id="f-anio"><option value="">Todos</option></select></label>
+        <label>Año <select id="f-year"><option value="">Todos</option></select></label>
         <label>Mes
-          <select id="f-mes" disabled>
+          <select id="f-month" disabled>
             <option value="">Todos</option>
             <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
             <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
@@ -67,41 +70,41 @@
             <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
           </select>
         </label>
-        <label>Desde <input type="date" id="f-desde"></label>
-        <label>Hasta <input type="date" id="f-hasta"></label>
-        <button type="reset" class="sec" id="f-reset">Limpiar</button>
+        <label>Desde <input type="date" id="f-from"></label>
+        <label>Hasta <input type="date" id="f-to"></label>
+        <button type="reset" class="secondary" id="f-reset">Limpiar</button>
       </form>
-      <div class="tabla-wrap"><table id="t-tr"></table></div>
-      <div class="paginacion" id="paginacion">
+      <div class="table-wrap"><table id="t-tx"></table></div>
+      <div class="pagination" id="pagination">
         <span id="p-info" aria-live="polite"></span>
         <label>Filas por página
-          <select id="p-tam">
+          <select id="p-size">
             <option value="10">10</option><option value="25" selected>25</option>
             <option value="50">50</option><option value="100">100</option><option value="0">Todas</option>
           </select>
         </label>
-        <div class="p-botones">
-          <button type="button" class="sec" id="p-ini" aria-label="Primera página">«</button>
-          <button type="button" class="sec" id="p-ant" aria-label="Página anterior">‹</button>
-          <span id="p-pag"></span>
-          <button type="button" class="sec" id="p-sig" aria-label="Página siguiente">›</button>
-          <button type="button" class="sec" id="p-fin" aria-label="Última página">»</button>
+        <div class="p-buttons">
+          <button type="button" class="secondary" id="p-first" aria-label="Primera página">«</button>
+          <button type="button" class="secondary" id="p-prev" aria-label="Página anterior">‹</button>
+          <span id="p-page"></span>
+          <button type="button" class="secondary" id="p-next" aria-label="Página siguiente">›</button>
+          <button type="button" class="secondary" id="p-last" aria-label="Última página">»</button>
         </div>
       </div>
     </section>
 
-    <p class="nota">Panel de <strong>seguimiento</strong> con coste medio ponderado. No sirve para la declaración de la renta (en España las ventas tributan por FIFO).</p>
+    <p class="note">Panel de <strong>seguimiento</strong> con coste medio ponderado. No sirve para la declaración de la renta (en España las ventas tributan por FIFO).</p>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="js/config.js?v=11"></script>
-  <script src="js/datos.js?v=11"></script>
-  <script src="js/calculos.js?v=11"></script>
-  <script src="js/auth.js?v=11"></script>
-  <script src="js/sheets.js?v=11"></script>
-  <script src="js/graficos.js?v=11"></script>
-  <script src="js/tablas.js?v=11"></script>
-  <script src="js/app.js?v=11"></script>
+  <script src="js/config.js?v=14"></script>
+  <script src="js/sample-data.js?v=14"></script>
+  <script src="js/calculations.js?v=14"></script>
+  <script src="js/auth.js?v=14"></script>
+  <script src="js/sheets.js?v=14"></script>
+  <script src="js/charts.js?v=14"></script>
+  <script src="js/tables.js?v=14"></script>
+  <script src="js/app.js?v=14"></script>
 </body>
 </html>

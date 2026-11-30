@@ -1,130 +1,155 @@
-/* Orquestación: carga de datos (Google o ejemplo), cálculo y pintado. */
+/* Orchestration: data loading (Google or sample), calculation and rendering. */
 (function () {
   const $ = (id) => document.getElementById(id);
-  const configurado = !!(CONFIG.CLIENT_ID && CONFIG.SPREADSHEET_ID);
-  let moneda = 'EUR';
-  const carteras = CONFIG.CARTERAS || [];
-  let conectado = false;
+  const configured = !!(CONFIG.CLIENT_ID && CONFIG.SPREADSHEET_ID);
+  let currency = 'EUR';
+  const portfolios = CONFIG.PORTFOLIOS || [];
+  let connected = false;
 
-  function carteraActual() {
-    return carteras[Number($('sel-cartera').value)] || carteras[0];
+  function currentPortfolio() {
+    return portfolios[Number($('sel-portfolio').value)] || portfolios[0];
   }
 
-  function iniciarCarteras() {
-    if (!configurado || !carteras.length) return;
-    const sel = $('sel-cartera');
-    carteras.forEach((c, i) => sel.appendChild(new Option(c.nombre, String(i))));
-    let guardada = null;
-    try { guardada = localStorage.getItem('vestio.cartera'); } catch (e) { /* sin almacenamiento */ }
-    const i = carteras.findIndex(c => c.nombre === guardada);
+  function initPortfolios() {
+    if (!configured || !portfolios.length) return;
+    const sel = $('sel-portfolio');
+    portfolios.forEach((p, i) => sel.appendChild(new Option(p.name, String(i))));
+    let saved = null;
+    try { saved = localStorage.getItem('vestio.portfolio'); } catch (e) { /* no storage */ }
+    const i = portfolios.findIndex(p => p.name === saved);
     sel.value = String(i > -1 ? i : 0);
-    $('lbl-cartera').hidden = carteras.length < 2;
+    $('lbl-portfolio').hidden = portfolios.length < 2;
     sel.addEventListener('change', () => {
-      try { localStorage.setItem('vestio.cartera', carteraActual().nombre); } catch (e) { /* sin almacenamiento */ }
-      if (conectado) cargarGoogle(false);
+      try { localStorage.setItem('vestio.portfolio', currentPortfolio().name); } catch (e) { /* no storage */ }
+      if (connected) loadFromGoogle(false);
     });
   }
 
-  function dinero(v) {
-    try { return new Intl.NumberFormat('es-ES', { style: 'currency', currency: moneda }).format(v); }
-    catch (e) { return `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} ${moneda}`; } // p. ej. USDT
+  function money(v) {
+    try { return new Intl.NumberFormat('es-ES', { style: 'currency', currency }).format(v); }
+    catch (e) { return `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} ${currency}`; } // e.g. USDT
   }
 
   const fmt = {
-    eur: dinero,
+    money,
     num: (v) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 6 }).format(v),
-    pct: (v, signo = true) => new Intl.NumberFormat('es-ES', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: signo ? 'exceptZero' : 'auto' }).format(v),
+    pct: (v, sign = true) => new Intl.NumberFormat('es-ES', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: sign ? 'exceptZero' : 'auto' }).format(v),
   };
 
-  function colorear(el, v) {
+  function colorize(el, v) {
     el.classList.remove('pos', 'neg');
     if (v != null && v !== 0) el.classList.add(v > 0 ? 'pos' : 'neg');
   }
 
-  function avisos(lista, esError) {
-    const box = $('avisos');
+  function showNotices(list, isError) {
+    const box = $('notices');
     box.replaceChildren();
-    box.classList.toggle('error', !!esError);
-    if (!lista.length) { box.hidden = true; return; }
+    box.classList.toggle('error', !!isError);
+    if (!list.length) { box.hidden = true; return; }
     const ul = document.createElement('ul');
     const MAX = 8;
-    if (lista.length > MAX) lista = [...lista.slice(0, MAX), `…y ${lista.length - MAX} avisos más.`];
-    lista.forEach(m => { const li = document.createElement('li'); li.textContent = m; ul.appendChild(li); });
+    if (list.length > MAX) list = [...list.slice(0, MAX), `…y ${list.length - MAX} avisos más.`];
+    list.forEach(m => { const li = document.createElement('li'); li.textContent = m; ul.appendChild(li); });
     box.appendChild(ul);
     box.hidden = false;
   }
 
-  function pintar(filasTr, filasPr, origen, avisosExtra = []) {
-    // Una cartera puede ser un historial de transacciones o una instantánea de posiciones (DEGIRO "Portfolio")
-    const instantanea = Calculos.esInstantanea(filasTr);
-    let transacciones = [], errores = [], avNorm = [], erroresPr = [], posiciones, resumen, avCalc;
-    if (instantanea) {
-      ({ posiciones, resumen, avisos: avCalc, errores } = Calculos.posicionesDeInstantanea(filasTr));
+  function paint(txRows, priceRows, source, extraNotices = []) {
+    // A portfolio is either a transaction history or a positions snapshot (DEGIRO "Portfolio")
+    const snapshot = Calculations.isSnapshot(txRows);
+    let transactions = [], errors = [], normWarnings = [], priceErrors = [], positions, summary, calcWarnings;
+    if (snapshot) {
+      ({ positions, summary, warnings: calcWarnings, errors } = Calculations.positionsFromSnapshot(txRows));
     } else {
-      ({ transacciones, errores, avisos: avNorm } = Calculos.normalizarFilas(filasTr));
-      const pr = Calculos.normalizarPrecios(filasPr);
-      erroresPr = pr.errores;
-      ({ posiciones, resumen, avisos: avCalc } = Calculos.calcularPosiciones(transacciones, pr.precios));
+      ({ transactions, errors, warnings: normWarnings } = Calculations.normalizeRows(txRows));
+      const pr = Calculations.normalizePrices(priceRows);
+      priceErrors = pr.errors;
+      ({ positions, summary, warnings: calcWarnings } = Calculations.calculatePositions(transactions, pr.prices));
     }
-    moneda = resumen.moneda;
-    const eur = (v) => (v == null ? 'n/d' : fmt.eur(v));
+    currency = summary.currency;
+    const show = (v) => (v == null ? 'n/d' : fmt.money(v));
 
-    $('k-valor').textContent = eur(resumen.valorTotal);
-    $('k-capital').textContent = eur(resumen.capitalInvertido);
-    $('k-rent').textContent = eur(resumen.rentabilidad);
-    $('k-rent-pct').textContent = resumen.rentabilidadPct == null ? '' : fmt.pct(resumen.rentabilidadPct);
-    $('k-real').textContent = eur(resumen.realizado);
-    colorear($('k-rent'), resumen.rentabilidad);
-    colorear($('k-rent-pct'), resumen.rentabilidad);
-    colorear($('k-real'), resumen.realizado);
+    $('k-value').textContent = show(summary.totalValue);
+    $('k-capital').textContent = show(summary.investedCapital);
+    $('k-gain').textContent = show(summary.gain);
+    $('k-gain-pct').textContent = summary.gainPct == null ? '' : fmt.pct(summary.gainPct);
+    $('k-realized').textContent = show(summary.realized);
+    colorize($('k-gain'), summary.gain);
+    colorize($('k-gain-pct'), summary.gain);
+    colorize($('k-realized'), summary.realized);
 
-    Graficos.render(posiciones, Calculos.serieCapital(transacciones, resumen.tasas), fmt);
-    Tablas.cargar(posiciones, transacciones, fmt);
+    Charts.render(positions, Calculations.capitalSeries(transactions, summary.rates), fmt);
+    Tables.load(positions, transactions, fmt);
 
-    const lista = [
-      ...avisosExtra,
-      ...errores.map(e => `Fila ${e.fila} ignorada: ${e.motivo}.`),
-      ...erroresPr.map(e => `Precios fila ${e.fila}: ${e.motivo}.`),
-      ...avNorm,
-      ...avCalc,
+    const notices = [
+      ...extraNotices,
+      ...errors.map(e => `Fila ${e.row} ignorada: ${e.reason}.`),
+      ...priceErrors.map(e => `Precios fila ${e.row}: ${e.reason}.`),
+      ...normWarnings,
+      ...calcWarnings,
     ];
-    if (!instantanea && !transacciones.length) lista.unshift('No hay transacciones válidas en la hoja.');
-    avisos(lista, false);
-    $('estado').textContent = `${origen} · ${instantanea ? posiciones.length + ' posiciones (instantánea)' : transacciones.length + ' transacciones'} · actualizado ${new Date().toLocaleString('es-ES')}`;
+    if (!snapshot && !transactions.length) notices.unshift('No hay transacciones válidas en la hoja.');
+    showNotices(notices, false);
+    $('status').textContent = `${source} · ${snapshot ? positions.length + ' posiciones (instantánea)' : transactions.length + ' transacciones'} · actualizado ${new Date().toLocaleString('es-ES')}`;
   }
 
-  function demo() {
-    pintar(DATOS_EJEMPLO.transacciones, DATOS_EJEMPLO.precios, 'Datos de ejemplo');
+  function showSample() {
+    paint(SAMPLE_DATA.transactions, SAMPLE_DATA.prices, 'Datos de ejemplo');
   }
 
-  async function cargarGoogle(conectar) {
-    const btns = [$('btn-conectar'), $('btn-actualizar'), $('sel-cartera')];
-    btns.forEach(b => (b.disabled = true));
+  async function loadFromGoogle(connect) {
+    const controls = [$('btn-connect'), $('btn-refresh'), $('sel-portfolio')];
+    controls.forEach(b => (b.disabled = true));
     try {
-      if (conectar) await Auth.conectar();
-      if (!carteras.length) throw new Error('Define al menos una cartera en CARTERAS (js/config.js).');
-      const cartera = carteraActual();
-      const { transacciones, precios, avisos: avSheets } = await Sheets.leer(cartera);
-      conectado = true;
-      pintar(transacciones, precios, `Google Sheets · ${cartera.nombre}`, avSheets);
-      $('btn-conectar').hidden = true;
-      $('btn-actualizar').hidden = false;
+      if (connect) await Auth.connect();
+      if (!portfolios.length) throw new Error('Define al menos una cartera en PORTFOLIOS (js/config.js).');
+      const portfolio = currentPortfolio();
+      const { transactions, prices, warnings } = await Sheets.read(portfolio);
+      connected = true;
+      paint(transactions, prices, `Google Sheets · ${portfolio.name}`, warnings);
+      $('btn-connect').hidden = true;
+      $('btn-refresh').hidden = false;
     } catch (e) {
-      avisos([e.message || 'Error al leer la hoja.'], true);
+      showNotices([e.message || 'Error al leer la hoja.'], true);
     } finally {
-      btns.forEach(b => (b.disabled = false));
+      controls.forEach(b => (b.disabled = false));
     }
   }
 
-  Tablas.iniciar();
-  iniciarCarteras();
-  $('btn-demo').addEventListener('click', demo);
-  $('btn-conectar').addEventListener('click', () => {
-    if (!configurado) return avisos(['Rellena CLIENT_ID y SPREADSHEET_ID en js/config.js para conectar con tu hoja.'], true);
-    cargarGoogle(true);
-  });
-  $('btn-actualizar').addEventListener('click', () => cargarGoogle(false));
+  function initTheme() {
+    const btn = $('btn-theme');
+    const root = document.documentElement;
+    const isDark = () => (root.dataset.theme
+      ? root.dataset.theme === 'dark'
+      : window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const SUN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+    const MOON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+    const update = () => {
+      const dark = isDark();
+      btn.innerHTML = dark ? SUN : MOON; // static markup, no user data
+      btn.setAttribute('aria-pressed', String(dark));
+      btn.title = btn.ariaLabel = dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+    };
+    btn.addEventListener('click', () => {
+      const theme = isDark() ? 'light' : 'dark';
+      root.dataset.theme = theme;
+      try { localStorage.setItem('vestio.theme', theme); } catch (e) { /* no storage */ }
+      update();
+      Charts.refresh();
+    });
+    update();
+  }
 
-  demo();
-  if (!configurado) $('estado').textContent += ' · configura js/config.js para usar tu hoja';
+  initTheme();
+  Tables.init();
+  initPortfolios();
+  $('btn-sample').addEventListener('click', showSample);
+  $('btn-connect').addEventListener('click', () => {
+    if (!configured) return showNotices(['Rellena CLIENT_ID y SPREADSHEET_ID en js/config.js para conectar con tu hoja.'], true);
+    loadFromGoogle(true);
+  });
+  $('btn-refresh').addEventListener('click', () => loadFromGoogle(false));
+
+  showSample();
+  if (!configured) $('status').textContent += ' · configura js/config.js para usar tu hoja';
 })();

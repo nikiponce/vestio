@@ -1,65 +1,65 @@
-/* Lectura de la hoja con Google Sheets API (solo lectura). */
+/* Reads the spreadsheet with the Google Sheets API (read-only). */
 window.Sheets = (function () {
   const BASE = () => `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(CONFIG.SPREADSHEET_ID)}`;
 
-  async function api(ruta, params, reintento) {
+  async function api(path, params, retried) {
     let token = Auth.token();
-    if (!token) token = await Auth.renovar().catch(() => Auth.conectar());
-    const resp = await fetch(`${BASE()}${ruta}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (resp.status === 401 && !reintento) {
-      Auth.invalidar();
-      return api(ruta, params, true);
+    if (!token) token = await Auth.renew().catch(() => Auth.connect());
+    const resp = await fetch(`${BASE()}${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (resp.status === 401 && !retried) {
+      Auth.invalidate();
+      return api(path, params, true);
     }
     if (!resp.ok) {
-      let detalle = '';
-      try { detalle = (await resp.json()).error.message; } catch (e) { /* sin detalle */ }
+      let detail = '';
+      try { detail = (await resp.json()).error.message; } catch (e) { /* no detail */ }
       const msg = {
         400: 'Petición rechazada por Google. Revisa los nombres de pestaña en config.js.',
         403: 'Sin permiso para leer la hoja. Comprueba que tu cuenta es usuario de prueba y tiene acceso a la hoja.',
         404: 'No se encuentra la hoja. Revisa SPREADSHEET_ID en config.js.',
       }[resp.status] || `Error de la API de Google (${resp.status}).`;
-      const err = new Error(detalle ? `${msg} (Google: ${detalle})` : msg);
+      const err = new Error(detail ? `${msg} (Google: ${detail})` : msg);
       err.status = resp.status;
       throw err;
     }
     return resp.json();
   }
 
-  const comillas = (titulo) => `'${titulo.replace(/'/g, "''")}'`;
+  const quote = (title) => `'${title.replace(/'/g, "''")}'`;
 
-  async function leerRango(titulo) {
-    const rango = `${comillas(titulo)}!A1:Z`;
-    const d = await api(`/values/${encodeURIComponent(rango)}`, { valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'FORMATTED_STRING' });
+  async function readRange(title) {
+    const range = `${quote(title)}!A1:Z`;
+    const d = await api(`/values/${encodeURIComponent(range)}`, { valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'FORMATTED_STRING' });
     return d.values || [];
   }
 
-  /** Título de la pestaña de una cartera: por gid si lo tiene, si no por nombre. */
-  function tituloDe(pestanas, cartera) {
-    const lista = pestanas.map(x => x.title).join(', ');
-    if (cartera.gid != null && cartera.gid !== '') {
-      const p = pestanas.find(x => x.sheetId === Number(cartera.gid));
-      if (!p) throw new Error(`La cartera "${cartera.nombre}" apunta al gid ${cartera.gid}, que no existe. Pestañas de la hoja: ${lista}.`);
-      return p.title;
+  /** Tab title of a portfolio: by gid if it has one, otherwise by name. */
+  function titleOf(tabs, portfolio) {
+    const list = tabs.map(x => x.title).join(', ');
+    if (portfolio.gid != null && portfolio.gid !== '') {
+      const t = tabs.find(x => x.sheetId === Number(portfolio.gid));
+      if (!t) throw new Error(`La cartera "${portfolio.name}" apunta al gid ${portfolio.gid}, que no existe. Pestañas de la hoja: ${list}.`);
+      return t.title;
     }
-    const nombre = cartera.pestana || cartera.nombre;
-    const p = pestanas.find(x => x.title === nombre);
-    if (!p) throw new Error(`No existe la pestaña "${nombre}" de la cartera "${cartera.nombre}". Pestañas de la hoja: ${lista}. Corrige "pestana" o pon su gid en config.js.`);
-    return p.title;
+    const name = portfolio.tab || portfolio.name;
+    const t = tabs.find(x => x.title === name);
+    if (!t) throw new Error(`No existe la pestaña "${name}" de la cartera "${portfolio.name}". Pestañas de la hoja: ${list}. Corrige "tab" o pon su gid en config.js.`);
+    return t.title;
   }
 
-  /** Devuelve { transacciones: filas[], precios: filas[], avisos: string[] }. Sin pestaña de precios se sigue adelante. */
-  async function leer(cartera) {
-    const avisos = [];
+  /** Returns { transactions: rows[], prices: rows[], warnings: string[] }. Without a prices tab it carries on. */
+  async function read(portfolio) {
+    const warnings = [];
     const meta = await api('', { fields: 'sheets.properties(sheetId,title)' });
-    const pestanas = (meta.sheets || []).map(s => s.properties);
-    const transacciones = await leerRango(tituloDe(pestanas, cartera));
-    let precios = [];
-    const hayGid = CONFIG.GID_PRECIOS != null && CONFIG.GID_PRECIOS !== '';
-    const pPrecios = pestanas.find(x => (hayGid ? x.sheetId === Number(CONFIG.GID_PRECIOS) : x.title === CONFIG.TAB_PRECIOS));
-    if (pPrecios) precios = await leerRango(pPrecios.title);
-    else avisos.push(`No se encuentra la pestaña de precios (${hayGid ? 'gid ' + CONFIG.GID_PRECIOS : '"' + CONFIG.TAB_PRECIOS + '"'}): se muestran las posiciones sin valoración. Pestañas de la hoja: ${pestanas.map(x => x.title).join(', ')}.`);
-    return { transacciones, precios, avisos };
+    const tabs = (meta.sheets || []).map(s => s.properties);
+    const transactions = await readRange(titleOf(tabs, portfolio));
+    let prices = [];
+    const hasGid = CONFIG.PRICES_GID != null && CONFIG.PRICES_GID !== '';
+    const pricesTab = tabs.find(x => (hasGid ? x.sheetId === Number(CONFIG.PRICES_GID) : x.title === CONFIG.PRICES_TAB));
+    if (pricesTab) prices = await readRange(pricesTab.title);
+    else warnings.push(`No se encuentra la pestaña de precios (${hasGid ? 'gid ' + CONFIG.PRICES_GID : '"' + CONFIG.PRICES_TAB + '"'}): se muestran las posiciones sin valoración. Pestañas de la hoja: ${tabs.map(x => x.title).join(', ')}.`);
+    return { transactions, prices, warnings };
   }
 
-  return { leer };
+  return { read };
 })();
