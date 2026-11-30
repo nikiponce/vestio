@@ -32,13 +32,13 @@
 
   function money(v) {
     if (hidden) return MASK;
-    try { return new Intl.NumberFormat('es-ES', { style: 'currency', currency }).format(v); }
-    catch (e) { return `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} ${currency}`; } // e.g. USDT
+    try { return new Intl.NumberFormat('es-ES', { style: 'currency', currency, useGrouping: 'always' }).format(v); }
+    catch (e) { return `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }).format(v)} ${currency}`; } // e.g. USDT
   }
 
   const fmt = {
     money,
-    num: (v) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 6 }).format(v),
+    num: (v) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 6, useGrouping: 'always' }).format(v),
     pct: (v, sign = true) => new Intl.NumberFormat('es-ES', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: sign ? 'exceptZero' : 'auto' }).format(v),
   };
 
@@ -89,7 +89,7 @@
     const allPriced = positions.filter(p => p.open).every(p => p.value != null);
     const today = new Date();
     const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    Charts.render(positions, Calculations.capitalSeries(transactions, summary.rates),
+    Charts.render(
       Calculations.valueSeries(transactions, summary.rates, allPriced && positions.some(p => p.open) ? summary.totalValue : null, todayIso), fmt);
     Tables.load(positions, transactions, fmt);
 
@@ -172,6 +172,7 @@
 
   initTheme();
   initPrivacy();
+  Charts.init();
   Tables.init();
   initPortfolios();
   $('btn-sample').addEventListener('click', showSample);
