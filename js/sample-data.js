@@ -25,4 +25,6 @@ window.SAMPLE_DATA = {
     ['IE00BKM4GZ66', 'IS3N', 32.15, '2026-03-20'],
     ['LU0274209237', 'XMEU', 78.00, '2026-03-20'],
   ],
+  // Watchlist in TradingView's export format. Used when the sheet has no watchlist tab (or it is empty).
+  watchlist: [['###ACCIONES,NASDAQ:AAPL,NASDAQ:MSFT,BME:ITX,###ÍNDICES,TVC:SPX,BME:IBC,###CRIPTO,BINANCE:BTCUSDT,BINANCE:ETHUSDT']],
 };

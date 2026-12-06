@@ -47,7 +47,7 @@ window.Sheets = (function () {
     return t.title;
   }
 
-  /** Returns { transactions: rows[], prices: rows[], warnings: string[] }. Without a prices tab it carries on. */
+  /** Returns { transactions: rows[], prices: rows[], watchlist: rows[], warnings: string[] }. Without a prices tab it carries on. */
   async function read(portfolio) {
     const warnings = [];
     const meta = await api('', { fields: 'sheets.properties(sheetId,title)' });
@@ -58,7 +58,9 @@ window.Sheets = (function () {
     const pricesTab = tabs.find(x => (hasGid ? x.sheetId === Number(CONFIG.PRICES_GID) : x.title === CONFIG.PRICES_TAB));
     if (pricesTab) prices = await readRange(pricesTab.title);
     else warnings.push(`No se encuentra la pestaña de precios (${hasGid ? 'gid ' + CONFIG.PRICES_GID : '"' + CONFIG.PRICES_TAB + '"'}): se muestran las posiciones sin valoración. Pestañas de la hoja: ${tabs.map(x => x.title).join(', ')}.`);
-    return { transactions, prices, warnings };
+    const watchTab = tabs.find(x => x.title === CONFIG.WATCHLIST_TAB);
+    const watchlist = watchTab ? await readRange(watchTab.title) : [];
+    return { transactions, prices, watchlist, warnings };
   }
 
   return { read };

@@ -115,6 +115,7 @@
   }
 
   function showSample() {
+    Watchlist.render(SAMPLE_DATA.watchlist);
     paint(SAMPLE_DATA.transactions, SAMPLE_DATA.prices, 'Datos de ejemplo');
   }
 
@@ -125,8 +126,10 @@
       if (connect) await Auth.connect();
       if (!portfolios.length) throw new Error('Define al menos una cartera en PORTFOLIOS (js/config.js).');
       const portfolio = currentPortfolio();
-      const { transactions, prices, warnings } = await Sheets.read(portfolio);
+      const { transactions, prices, watchlist, warnings } = await Sheets.read(portfolio);
       connected = true;
+      const badSymbols = Watchlist.render(Watchlist.parse(watchlist).groups.length ? watchlist : SAMPLE_DATA.watchlist);
+      if (badSymbols.length) warnings.push(`Lista de seguimiento: no se reconocen ${badSymbols.slice(0, 5).join(', ')}${badSymbols.length > 5 ? '…' : ''} (formato BOLSA:TICKER).`);
       paint(transactions, prices, `Google Sheets · ${portfolio.name}`, warnings);
       $('btn-connect').hidden = true;
       $('btn-refresh').hidden = false;

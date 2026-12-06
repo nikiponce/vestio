@@ -14,4 +14,6 @@ window.CONFIG = {
   // Prices tab, shared by all portfolios (gid from its URL; if empty, PRICES_TAB is used).
   PRICES_GID: 108227344,
   PRICES_TAB: 'Precios',
+  // Watchlist tab (TradingView export format: ###GROUP,EXCHANGE:TICKER,...). If it does not exist, the section stays hidden.
+  WATCHLIST_TAB: 'Lista de seguimiento',
 };

@@ -70,3 +70,11 @@ select, input[type=date] { font: inherit; padding: 6px 8px; border: 1px solid va
 .empty { color: var(--muted); text-align: center; padding: 18px; }
 .note { color: var(--muted); font-size: .8rem; margin: 0; }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .chart { height: 240px; } }
+
+.card h2 { margin: 0; }
+.card-body { margin-top: 12px; }
+.card.collapsed .card-body { display: none; }
+.collapse-toggle { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; cursor: pointer; font: inherit; font-weight: 600; color: var(--txt); }
+.collapse-toggle::before { content: '▾'; color: var(--muted); transition: transform .15s; }
+.card.collapsed .collapse-toggle::before { transform: rotate(-90deg); }
+.collapse-toggle:focus-visible { outline: 2px solid var(--muted); outline-offset: 3px; border-radius: 4px; }
