@@ -64,14 +64,14 @@
     lastPaint = [txRows, priceRows, source, extraNotices];
     // A portfolio is either a transaction history or a positions snapshot (DEGIRO "Portfolio")
     const snapshot = Calculations.isSnapshot(txRows);
-    let transactions = [], errors = [], normWarnings = [], priceErrors = [], positions, summary, calcWarnings;
+    let transactions = [], dividends = [], errors = [], normWarnings = [], priceErrors = [], positions, summary, calcWarnings;
     if (snapshot) {
       ({ positions, summary, warnings: calcWarnings, errors } = Calculations.positionsFromSnapshot(txRows));
     } else {
-      ({ transactions, errors, warnings: normWarnings } = Calculations.normalizeRows(txRows));
+      ({ transactions, dividends, errors, warnings: normWarnings } = Calculations.normalizeRows(txRows));
       const pr = Calculations.normalizePrices(priceRows);
       priceErrors = pr.errors;
-      ({ positions, summary, warnings: calcWarnings } = Calculations.calculatePositions(transactions, pr.prices));
+      ({ positions, summary, warnings: calcWarnings } = Calculations.calculatePositions(transactions, pr.prices, dividends));
     }
     currency = summary.currency;
     const show = (v) => (v == null ? 'n/d' : fmt.money(v));
@@ -81,6 +81,7 @@
     $('k-gain').textContent = show(summary.gain);
     $('k-gain-pct').textContent = summary.gainPct == null ? '' : fmt.pct(summary.gainPct);
     $('k-realized').textContent = show(summary.realized);
+    $('k-dividends').textContent = show(summary.dividends);
     colorize($('k-gain'), summary.gain);
     colorize($('k-gain-pct'), summary.gain);
     colorize($('k-realized'), summary.realized);

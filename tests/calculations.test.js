@@ -428,3 +428,20 @@ test('value series: valued at the latest trade price, plus a final point at curr
   near(s[3].capital, 150);
   assert.equal(C.valueSeries(t, undefined, null, '2026-04-01').length, 3);
 });
+
+test('Quantfury: dividends in their own rows, added to the totals without errors', () => {
+  const head = ['fecha_utc', 'id_posicion', 'estado_posicion', 'instrumento', 'divisa', 'operacion', 'cantidad', 'precio', 'importe_divisa', 'importe_usd', 'pnl_realizado_divisa', 'pnl_realizado_usd', 'dividendo_divisa', 'dividendo_usd'];
+  const rows = [head,
+    ['2026-02-10 10:00', 1, 'Abierta', 'MSFT', 'USD', 'Compra (apertura)', 1, 400, 400, 400, '', '', '', ''],
+    ['2026-02-19 14:25', 77, 'Abierta', 'MSFT', 'USD', 'Dividendo', 0.718317, 0.91, '', '', '', '', 0.65, 0.65],
+    ['2026-02-13 14:25', 68, 'Cerrada', 'BAH', 'USD', 'Dividendo', 2.769751, 0.59, '', '', '', '', 1.63, 1.63]];
+  const n = C.normalizeRows(rows);
+  assert.equal(n.errors.length, 0);
+  assert.equal(n.transactions.length, 1);
+  assert.equal(n.dividends.length, 2);
+  const r = C.calculatePositions(n.transactions, {}, n.dividends);
+  near(r.summary.dividends, 2.28);
+  near(r.summary.realized, 2.28);
+  near(r.positions.find(p => p.isin === 'MSFT').dividends, 0.65);
+  assert.equal(r.positions.find(p => p.isin === 'BAH').quantity, 0);
+});

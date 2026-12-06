@@ -75,6 +75,7 @@
     instrument: ['instrumento', 'ticker', 'ticker_google_finance'], isin: ['isin'], quantity: ['cantidad'], price: ['precio'],
     amount: ['importe', 'importe_divisa', 'importe_operacion'], fee: ['comision', 'comisiones'], currency: ['moneda', 'divisa'],
     usdAmount: ['importe_usd'], pnl: ['pnl_realizado_divisa'],
+    dividend: ['dividendo_divisa'], dividendUsd: ['dividendo_usd'],
   };
   const PRICE_ALIASES = {
     isin: ['isin'], instrument: ['instrumento', 'nombre'], ticker: ['ticker'],
@@ -189,6 +190,7 @@
    */
   function normalizeRows(rows, firstRow = 2) {
     const transactions = [];
+    const dividends = [];
     const errors = [];
     const warnings = [];
     rows = rows || [];
@@ -216,6 +218,15 @@
       let price = parseNumber(g(r, 'price'));
       const grossAmount = Math.abs(parseNumber(g(r, 'amount')));
       const fee = parseNumber(g(r, 'fee'));
+      if (/^dividendo/.test(cleanHeader(g(r, 'type')))) { // Quantfury: its own row with operacion = Dividendo
+        let div = parseNumber(g(r, 'dividend'));
+        const divUsd = parseNumber(g(r, 'dividendUsd'));
+        if (isNaN(div) && isNaN(divUsd)) div = q * price; // no dividend columns: quantity × dividend per share
+        if (!date || !key) errors.push({ row: n, reason: !date ? 'fecha no válida' : 'falta el ISIN o el instrumento' });
+        else if (isNaN(div) && isNaN(divUsd)) errors.push({ row: n, reason: 'dividendo sin importe' });
+        else dividends.push({ row: n, date, asset, isin: key, currency, amount: isNaN(div) ? null : div, usdAmount: isNaN(divUsd) ? null : divUsd });
+        continue;
+      }
       let reason = null;
       if (!date) reason = 'fecha no válida';
       else if (!type) reason = 'tipo/operación debe ser Compra o Venta';
@@ -245,7 +256,7 @@
       });
     }
     if (repaired) warnings.unshift(`${repaired} filas tenían cantidad/precio dañados por el formato numérico de la hoja; se han reconstruido a partir del importe.`);
-    return { transactions, errors, warnings };
+    return { transactions, dividends, errors, warnings };
   }
 
   /** Prices rows -> { key: {ticker, price, currency, date} }. Indexed by ISIN and/or instrument. */
@@ -320,7 +331,7 @@
     return {
       positions, errors,
       warnings: ['Esta cartera es una instantánea de posiciones (exportación "Portfolio"): los valores son los del día de la exportación y no hay coste, rentabilidad ni evolución. Para tenerlos hace falta la exportación de transacciones del bróker.'],
-      summary: { totalValue, investedCapital: null, gain: null, gainPct: null, realized: null, currency: 'EUR', rates: { EUR: 1 } },
+      summary: { totalValue, investedCapital: null, gain: null, gainPct: null, realized: null, dividends: null, currency: 'EUR', rates: { EUR: 1 } },
     };
   }
 
@@ -394,7 +405,7 @@
    * Returns { positions, summary, warnings }. All amounts are in the base currency (summary.currency).
    * positions: every position that has existed (quantity 0 = closed).
    */
-  function calculatePositions(transactions, prices) {
+  function calculatePositions(transactions, prices, dividends) {
     prices = prices || {};
     const warnings = [];
     const { base, rates, warnings: rateWarnings } = calculateRates(transactions);
@@ -406,9 +417,19 @@
       pos.asset = t.asset || pos.asset;
       applyTransaction(pos, t, warnings);
     }
+    // Dividends received: added to the position's realized result. In USD base, dividendo_usd is used.
+    let totalDividends = 0;
+    for (const d of dividends || []) {
+      if (!map.has(d.isin)) map.set(d.isin, newPosition({ isin: d.isin, asset: d.asset, currency: d.currency }));
+      const pos = map.get(d.isin);
+      const v = base === 'USD' && d.usdAmount != null ? d.usdAmount : (d.amount ?? d.usdAmount) * (rates[d.currency] ?? 1);
+      pos.dividends = (pos.dividends || 0) + v;
+      totalDividends += v;
+    }
     const missingRate = new Map(); // "USD→EUR" -> number of affected open positions
     const positions = [...map.values()].map(p => {
       const k = rates[p.currency] ?? 1;
+      const divs = p.dividends || 0; // already in base currency
       const open = p.quantity > 0;
       const pr = prices[p.isin] || prices[p.isin.split(':').pop()];
       // The price may be quoted in another currency than the position (NASDAQ stock bought in EUR)
@@ -424,7 +445,7 @@
       const gain = value != null ? value - cost : null;
       if (open && !pr) warnings.push(`Sin precio actual para ${p.asset} (${p.isin}).`);
       return {
-        ...p, open, totalCost: cost, realized: p.realized * k, originCurrency: p.currency, currency: base,
+        ...p, open, totalCost: cost, realized: p.realized * k + divs, dividends: divs, originCurrency: p.currency, currency: base,
         avgCost: open ? cost / p.quantity : 0,
         avgPrice: open ? baseCost / p.quantity : 0, // average purchase price, fees excluded
         currentPrice, value, gain,
@@ -449,6 +470,7 @@
         gain,
         gainPct: pricedCost > 0 ? gain / pricedCost : null,
         realized: positions.reduce((s, p) => s + p.realized, 0),
+        dividends: totalDividends,
         currency: base, rates,
       },
     };
