@@ -229,7 +229,7 @@
       }
       let reason = null;
       if (!date) reason = 'fecha no válida';
-      else if (!type) reason = 'tipo/operación debe ser Compra o Venta';
+      else if (!type) reason = `operación "${String(g(r, 'type') == null ? '' : g(r, 'type')).trim()}" no reconocida (debe ser Compra, Venta o Dividendo)`;
       else if (!key) reason = 'falta el ISIN o el instrumento';
       else if (isNaN(grossAmount) && isNaN(price)) reason = 'faltan precio e importe';
       else if (isNaN(q) && isNaN(grossAmount)) reason = 'cantidad no válida';
@@ -358,6 +358,7 @@
         q = pos.quantity;
         factor = t.quantity > 0 ? q / t.quantity : 0;
       } else if (q > pos.quantity) q = pos.quantity; // rounding difference
+      else if (pos.quantity - q <= pos.quantity * 1e-4 + 1e-5) q = pos.quantity; // sells all but a rounding residue: close it
       const avg = pos.quantity > EPS ? pos.totalCost / pos.quantity : 0;
       const avgBase = pos.quantity > EPS ? pos.baseCost / pos.quantity : 0;
       pos.realized += (t.amount - t.fee) * factor - avg * q;
@@ -445,7 +446,7 @@
       const gain = value != null ? value - cost : null;
       if (open && !pr) warnings.push(`Sin precio actual para ${p.asset} (${p.isin}).`);
       return {
-        ...p, open, totalCost: cost, realized: p.realized * k + divs, dividends: divs, originCurrency: p.currency, currency: base,
+        ...p, open, totalCost: cost, realized: p.realized * k + divs, sales: p.realized * k, dividends: divs, originCurrency: p.currency, currency: base,
         avgCost: open ? cost / p.quantity : 0,
         avgPrice: open ? baseCost / p.quantity : 0, // average purchase price, fees excluded
         currentPrice, value, gain,

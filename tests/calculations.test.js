@@ -445,3 +445,17 @@ test('Quantfury: dividends in their own rows, added to the totals without errors
   near(r.positions.find(p => p.isin === 'MSFT').dividends, 0.65);
   assert.equal(r.positions.find(p => p.isin === 'BAH').quantity, 0);
 });
+
+test('Quantfury: closing sale a hair below the bought quantity still closes the position (TEP)', () => {
+  const head = ['fecha_utc', 'id_posicion', 'estado_posicion', 'instrumento', 'divisa', 'operacion', 'cantidad', 'precio', 'importe_divisa', 'importe_usd', 'pnl_realizado_divisa', 'pnl_realizado_usd'];
+  const n = C.normalizeRows([head,
+    ['2026-01-16 10:56', 100, 'Cerrada', 'TEP', 'EUR', 'Compra (apertura)', 1.012146, 59.28, 60, 69.69, '', ''],
+    ['2026-03-10 8:14', 100, 'Cerrada', 'TEP', 'EUR', 'Compra (adición)', 2.056075, 53.5, 110, 128.18, '', ''],
+    ['2026-03-10 13:42', 100, 'Cerrada', 'TEP', 'EUR', 'Compra (adición)', 1.143293, 52.48, 60, 69.82, '', ''],
+    ['2026-03-19 8:26', 100, 'Cerrada', 'TEP', 'EUR', 'Venta (cierre)', 4.211513, 50.2, 230, 267.68, -18.58, -21.28]]);
+  const r = C.calculatePositions(n.transactions, {});
+  const tep = r.positions.find(p => p.isin === 'TEP');
+  assert.equal(tep.quantity, 0);
+  assert.equal(tep.open, false);
+  assert.equal(tep.totalCost, 0);
+});

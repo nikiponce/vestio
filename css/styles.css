@@ -34,6 +34,11 @@ button:disabled { opacity: .6; cursor: wait; }
 main { max-width: 1200px; margin: 0 auto; padding: 0 16px 32px; display: grid; gap: 16px; }
 .notices { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 10px; padding: 10px 14px; font-size: .88rem; }
 .notices ul { margin: 4px 0 0; padding-left: 18px; }
+.notices details { margin-top: 6px; }
+.notices summary { cursor: pointer; font-weight: 600; }
+.notices details ul { max-height: 260px; overflow: auto; }
+.inline-check { display: inline-flex; gap: 6px; align-items: center; margin: 0 0 8px; font-size: .85rem; color: var(--muted); }
+tr.closed td { color: var(--muted); }
 .notices.error { border-color: var(--neg); }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .kpi, .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }

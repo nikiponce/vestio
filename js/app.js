@@ -47,16 +47,25 @@
     if (v != null && v !== 0) el.classList.add(v > 0 ? 'pos' : 'neg');
   }
 
-  function showNotices(list, isError) {
+  function showNotices(list, isError, ignored = []) {
     const box = $('notices');
     box.replaceChildren();
     box.classList.toggle('error', !!isError);
-    if (!list.length) { box.hidden = true; return; }
+    if (!list.length && !ignored.length) { box.hidden = true; return; }
     const ul = document.createElement('ul');
     const MAX = 8;
     if (list.length > MAX) list = [...list.slice(0, MAX), `…y ${list.length - MAX} avisos más.`];
     list.forEach(m => { const li = document.createElement('li'); li.textContent = m; ul.appendChild(li); });
-    box.appendChild(ul);
+    if (list.length) box.appendChild(ul);
+    if (ignored.length) { // every ignored row, no cap: this is what explains missing transactions
+      const det = document.createElement('details');
+      const sum = document.createElement('summary');
+      sum.textContent = `${ignored.length} filas ignoradas (no aparecen en el panel)`;
+      const ul2 = document.createElement('ul');
+      ignored.forEach(e => { const li = document.createElement('li'); li.textContent = `Fila ${e.row}: ${e.reason}`; ul2.appendChild(li); });
+      det.append(sum, ul2);
+      box.appendChild(det);
+    }
     box.hidden = false;
   }
 
@@ -96,13 +105,12 @@
 
     const notices = [
       ...extraNotices,
-      ...errors.map(e => `Fila ${e.row} ignorada: ${e.reason}.`),
       ...priceErrors.map(e => `Precios fila ${e.row}: ${e.reason}.`),
       ...normWarnings,
       ...calcWarnings,
     ];
     if (!snapshot && !transactions.length) notices.unshift('No hay transacciones válidas en la hoja.');
-    showNotices(notices, false);
+    showNotices(notices, false, errors);
     $('status').textContent = `${source} · ${snapshot ? positions.length + ' posiciones (instantánea)' : transactions.length + ' transacciones'} · actualizado ${new Date().toLocaleString('es-ES')}`;
   }
 

@@ -5,6 +5,7 @@ window.Tables = (function () {
     tx: { col: 'date', dir: -1, page: 0, perPage: 25 },
   };
   let data = { positions: [], transactions: [], fmt: null };
+  let showClosed = true;
 
   const na = (v, f) => (v == null ? 'n/d' : f(v));
   const POSITION_COLS = [
@@ -18,6 +19,8 @@ window.Tables = (function () {
     { k: 'weightPct', t: '% cartera', f: (v, f) => (v == null ? 'n/d' : f.pct(v, false)) },
     { k: 'gain', t: 'Rentab. €', f: (v, f) => na(v, f.money), sign: true },
     { k: 'gainPct', t: 'Rentab. %', f: (v, f) => (v == null ? 'n/d' : f.pct(v)), sign: true },
+    { k: 'sales', t: 'Resultado ventas', f: (v, f) => na(v, f.money), sign: true },
+    { k: 'dividends', t: 'Dividendos', f: (v, f) => na(v, f.money), sign: true },
   ];
   const TYPE_LABEL = { buy: 'Compra', sell: 'Venta' };
   const TRANSACTION_COLS = [
@@ -80,6 +83,7 @@ window.Tables = (function () {
     const visible = key === 'tx' ? paginate(sorted, st) : sorted;
     visible.forEach(row => {
       const r = tbody.insertRow();
+      if (key === 'pos' && row.open === false) r.className = 'closed';
       cols.forEach(c => {
         const v = row[c.k];
         const cls = [c.left ? 'left' : '', c.sign && v != null ? (v >= 0 ? 'pos' : 'neg') : '',
@@ -168,7 +172,7 @@ window.Tables = (function () {
   }
 
   function render() {
-    paint(document.getElementById('t-pos'), POSITION_COLS, data.positions.filter(p => p.open), 'pos');
+    paint(document.getElementById('t-pos'), POSITION_COLS, data.positions.filter(p => showClosed || p.open), 'pos');
     const rows = filtered();
     paint(document.getElementById('t-tx'), TRANSACTION_COLS, rows, 'tx');
     paintPagination(rows.length);
@@ -196,6 +200,8 @@ window.Tables = (function () {
   function init() {
     const $ = (id) => document.getElementById(id);
     const clearPresets = () => { $('f-period').value = ''; $('f-year').value = ''; $('f-month').value = ''; syncMonth(); };
+
+    $('show-closed').addEventListener('change', (e) => { showClosed = e.target.checked; render(); });
 
     // Asset and type only filter
     ['f-asset', 'f-type'].forEach(id => $(id).addEventListener('change', () => { state.tx.page = 0; render(); }));
