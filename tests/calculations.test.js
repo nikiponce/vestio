@@ -459,3 +459,15 @@ test('Quantfury: closing sale a hair below the bought quantity still closes the 
   assert.equal(tep.open, false);
   assert.equal(tep.totalCost, 0);
 });
+
+test('Quantfury: in USD the sale result is pnl_realizado_usd, as in the sheet (TEP)', () => {
+  const head = ['fecha_utc', 'id_posicion', 'estado_posicion', 'instrumento', 'divisa', 'operacion', 'cantidad', 'precio', 'importe_divisa', 'importe_usd', 'pnl_realizado_divisa', 'pnl_realizado_usd'];
+  const n = C.normalizeRows([head,
+    ['2026-01-16 10:56', 100, 'Cerrada', 'TEP', 'EUR', 'Compra (apertura)', 1.012146, 59.28, 60, 69.69, '', ''],
+    ['2026-03-10 8:14', 100, 'Cerrada', 'TEP', 'EUR', 'Compra (adición)', 2.056075, 53.5, 110, 128.18, '', ''],
+    ['2026-03-10 13:42', 100, 'Cerrada', 'TEP', 'EUR', 'Compra (adición)', 1.143293, 52.48, 60, 69.82, '', ''],
+    ['2026-03-19 8:26', 100, 'Cerrada', 'TEP', 'EUR', 'Venta (cierre)', 4.211513, 50.2, 230, 267.68, -18.58, -21.28]]);
+  const r = C.calculatePositions(n.transactions, {});
+  near(r.positions[0].sales, -21.28);
+  near(r.summary.realized, -21.28);
+});

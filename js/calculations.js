@@ -74,7 +74,7 @@
     date: ['fecha', 'fecha_utc'], type: ['tipo', 'operacion'], asset: ['activo', 'nombre', 'producto'],
     instrument: ['instrumento', 'ticker', 'ticker_google_finance'], isin: ['isin'], quantity: ['cantidad'], price: ['precio'],
     amount: ['importe', 'importe_divisa', 'importe_operacion'], fee: ['comision', 'comisiones'], currency: ['moneda', 'divisa'],
-    usdAmount: ['importe_usd'], pnl: ['pnl_realizado_divisa'],
+    usdAmount: ['importe_usd'], pnl: ['pnl_realizado_divisa'], pnlUsd: ['pnl_realizado_usd'],
     dividend: ['dividendo_divisa'], dividendUsd: ['dividendo_usd'],
   };
   const PRICE_ALIASES = {
@@ -214,6 +214,7 @@
       const currency = String(g(r, 'currency') || 'EUR').trim().toUpperCase() || 'EUR';
       const pnl = parseNumber(g(r, 'pnl'));
       const usdAmount = parseNumber(g(r, 'usdAmount'));
+      const pnlUsd = parseNumber(g(r, 'pnlUsd'));
       let q = Math.abs(parseNumber(g(r, 'quantity')));
       let price = parseNumber(g(r, 'price'));
       const grossAmount = Math.abs(parseNumber(g(r, 'amount')));
@@ -253,6 +254,7 @@
         row: n, date, time: parseTime(g(r, 'date')), type, asset, isin: key, quantity: q,
         price: price > 0 ? price : amount / q, amount, fee: isNaN(fee) ? 0 : Math.abs(fee), currency,
         grossAmount: isNaN(grossAmount) ? null : grossAmount, usdAmount: isNaN(usdAmount) ? null : Math.abs(usdAmount),
+        pnlUsd: type === 'sell' && !isNaN(pnlUsd) ? pnlUsd : null,
       });
     }
     if (repaired) warnings.unshift(`${repaired} filas tenían cantidad/precio dañados por el formato numérico de la hoja; se han reconstruido a partir del importe.`);
@@ -361,7 +363,10 @@
       else if (pos.quantity - q <= pos.quantity * 1e-4 + 1e-5) q = pos.quantity; // sells all but a rounding residue: close it
       const avg = pos.quantity > EPS ? pos.totalCost / pos.quantity : 0;
       const avgBase = pos.quantity > EPS ? pos.baseCost / pos.quantity : 0;
-      pos.realized += (t.amount - t.fee) * factor - avg * q;
+      const gain = (t.amount - t.fee) * factor - avg * q;
+      pos.realized += gain;
+      // Quantfury gives each sale's result in USD: kept apart so a USD portfolio can use it as is
+      if (t.pnlUsd != null) pos.realizedUsd += t.pnlUsd * factor; else pos.realizedNoUsd += gain;
       pos.baseCost -= avgBase * q;
       pos.totalCost -= avg * q;
       pos.quantity -= q;
@@ -370,7 +375,7 @@
   }
 
   function newPosition(t) {
-    return { isin: t.isin, asset: t.asset, currency: t.currency, quantity: 0, totalCost: 0, baseCost: 0, realized: 0 };
+    return { isin: t.isin, asset: t.asset, currency: t.currency, quantity: 0, totalCost: 0, baseCost: 0, realized: 0, realizedUsd: 0, realizedNoUsd: 0 };
   }
 
   /**
@@ -431,6 +436,8 @@
     const positions = [...map.values()].map(p => {
       const k = rates[p.currency] ?? 1;
       const divs = p.dividends || 0; // already in base currency
+      // In USD base, the sheet's own pnl_realizado_usd is exact (daily rate); sales without it use the average rate
+      const sales = base === 'USD' ? p.realizedUsd + p.realizedNoUsd * k : p.realized * k;
       const open = p.quantity > 0;
       const pr = prices[p.isin] || prices[p.isin.split(':').pop()];
       // The price may be quoted in another currency than the position (NASDAQ stock bought in EUR)
@@ -446,7 +453,7 @@
       const gain = value != null ? value - cost : null;
       if (open && !pr) warnings.push(`Sin precio actual para ${p.asset} (${p.isin}).`);
       return {
-        ...p, open, totalCost: cost, realized: p.realized * k + divs, sales: p.realized * k, dividends: divs, originCurrency: p.currency, currency: base,
+        ...p, open, totalCost: cost, realized: sales + divs, sales, dividends: divs, originCurrency: p.currency, currency: base,
         avgCost: open ? cost / p.quantity : 0,
         avgPrice: open ? baseCost / p.quantity : 0, // average purchase price, fees excluded
         currentPrice, value, gain,
