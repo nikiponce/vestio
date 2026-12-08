@@ -21,7 +21,7 @@
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'collapse-toggle';
-    btn.textContent = h2.textContent;
+    btn.replaceChildren(...h2.childNodes); // keeps the section icon
     h2.replaceChildren(btn);
 
     const apply = (isClosed) => {
