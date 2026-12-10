@@ -73,11 +73,11 @@
     lastPaint = [txRows, priceRows, source, extraNotices];
     // A portfolio is either a transaction history or a positions snapshot (DEGIRO "Portfolio")
     const snapshot = Calculations.isSnapshot(txRows);
-    let transactions = [], dividends = [], errors = [], normWarnings = [], priceErrors = [], positions, summary, calcWarnings;
+    let savebacks = [], transactions = [], dividends = [], errors = [], normWarnings = [], priceErrors = [], positions, summary, calcWarnings;
     if (snapshot) {
       ({ positions, summary, warnings: calcWarnings, errors } = Calculations.positionsFromSnapshot(txRows));
     } else {
-      ({ transactions, dividends, errors, warnings: normWarnings } = Calculations.normalizeRows(txRows));
+      ({ transactions, dividends, errors, warnings: normWarnings, savebacks = [] } = Calculations.normalizeRows(txRows));
       const pr = Calculations.normalizePrices(priceRows);
       priceErrors = pr.errors;
       ({ positions, summary, warnings: calcWarnings } = Calculations.calculatePositions(transactions, pr.prices, dividends));
@@ -94,6 +94,18 @@
     colorize($('k-gain'), summary.gain);
     colorize($('k-gain-pct'), summary.gain);
     colorize($('k-realized'), summary.realized);
+
+    const sb = Calculations.savebackSummary(savebacks, positions);
+    $('saveback').hidden = !sb.count;
+    if (sb.count) {
+      $('sb-gross').textContent = show(sb.gross);
+      $('sb-meta').textContent = `${sb.count} compras sin comisión · ${fmt.money(sb.tax)} retenidos · ${fmt.money(sb.net)} invertidos`;
+      $('sb-value').textContent = show(sb.value);
+      $('sb-gain').textContent = show(sb.gain);
+      $('sb-gain-pct').textContent = sb.gainPct == null ? '' : fmt.pct(sb.gainPct);
+      colorize($('sb-gain'), sb.gain);
+      colorize($('sb-gain-pct'), sb.gain);
+    }
 
     // The latest point uses current prices, but only if every open position has one
     const allPriced = positions.filter(p => p.open).every(p => p.value != null);

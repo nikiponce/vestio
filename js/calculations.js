@@ -238,16 +238,28 @@
     const col = (name) => hs.indexOf(name);
     const C = { date: col('date'), datetime: col('datetime'), type: col('type'),
       name: col('name'), symbol: col('symbol'), shares: col('shares'), price: col('price'), amount: col('amount'),
-      fee: col('fee'), currency: col('currency'), description: col('description') };
+      fee: col('fee'), tax: col('tax'), currency: col('currency'), description: col('description') };
     const get = (r, k) => (C[k] > -1 ? r[C[k]] : undefined);
     const str = (v) => String(v == null ? '' : v).trim();
     const transactions = [], dividends = [], errors = [], warnings = [];
+    const savebacks = [], perks = [];
     const skipped = {};
     for (let i = 1; i < rows.length; i++) {
       const r = rows[i];
       if (isEmptyRow(r)) continue;
       const n = i + 1;
       const type = str(get(r, 'type')).toUpperCase();
+      if (/MIGRATION/.test(type)) continue; // account migrations: ignored on purpose, not worth a warning
+      if (type === 'BENEFITS_SAVEBACK' || type === 'STOCKPERK') { // cash reward (gross, with tax withheld); the shares come in a later BUY row
+        const sDate = parseDate(get(r, 'date')) || parseDate(get(r, 'datetime'));
+        const sIsin = str(get(r, 'symbol')).toUpperCase();
+        if (!sDate || !sIsin) { errors.push({ row: i + 1, reason: 'saveback sin fecha o ISIN' }); continue; }
+        const gross = trCashAmount(get(r, 'amount')), tax = trCashAmount(get(r, 'tax'));
+        const reward = { row: i + 1, date: sDate, asset: str(get(r, 'name')) || sIsin, isin: sIsin,
+          currency: str(get(r, 'currency')).toUpperCase() || 'EUR', gross, tax: isNaN(tax) ? 0 : tax, net: gross - (isNaN(tax) ? 0 : tax), buy: null };
+        (type === 'STOCKPERK' ? perks : savebacks).push(reward);
+        continue;
+      }
       // everything else is a cash movement. A Stockperk or Saveback is cash too: the shares it pays for come in their own BUY row
       if (!['BUY', 'SELL', 'DIVIDEND'].includes(type)) { skipped[type || '?'] = (skipped[type || '?'] || 0) + 1; continue; }
       const date = parseDate(get(r, 'date')) || parseDate(get(r, 'datetime'));
@@ -272,9 +284,39 @@
         grossAmount: amount, usdAmount: null, pnlUsd: null,
       });
     }
+    matchSavebacks([...savebacks, ...perks], transactions);
+    // A Stockperk is a gift (referral reward): its shares are not a purchase. They count in the position but cost nothing,
+    // so they do not raise the invested capital and the whole proceeds are gain when sold.
+    for (const pk of perks) {
+      if (pk.buy) { pk.buy.gift = true; pk.buy.fee = 0; } else warnings.push(`Trade Republic: no se encuentra la compra del Stockperk de ${pk.asset} (${pk.date}); sus acciones no cuentan.`);
+    }
     const skippedTotal = Object.values(skipped).reduce((s, v) => s + v, 0);
     if (skippedTotal) warnings.push(`Trade Republic: ${skippedTotal} movimientos que no son operaciones ni dividendos no se usan (${Object.entries(skipped).map(([t, c]) => `${t} ×${c}`).join(', ')}).`);
-    return { transactions, dividends, errors, warnings };
+    return { transactions, dividends, errors, warnings, savebacks };
+  }
+
+  /** Pairs each saveback with the first later BUY of the same ISIN whose amount equals the reward net of tax. */
+  function matchSavebacks(savebacks, transactions) {
+    const used = new Set();
+    for (const sb of [...savebacks].sort((a, b) => a.date.localeCompare(b.date))) {
+      const buy = transactions.find(t => t.type === 'buy' && t.isin === sb.isin && t.date >= sb.date && !used.has(t) && Math.abs(t.amount - sb.net) < 0.015);
+      if (buy) { used.add(buy); sb.buy = buy; }
+    }
+  }
+
+  /** Totals of the savebacks; value/gain only for those whose purchase was found and whose position has a price. */
+  function savebackSummary(savebacks, positions) {
+    const byIsin = new Map((positions || []).map(p => [p.isin, p]));
+    let gross = 0, tax = 0, net = 0, value = 0, valued = 0, unmatched = 0;
+    for (const sb of savebacks || []) {
+      gross += sb.gross; tax += sb.tax; net += sb.net;
+      if (!sb.buy) { unmatched++; continue; }
+      const pos = byIsin.get(sb.isin);
+      if (!pos || pos.currentPrice == null) { unmatched++; continue; }
+      value += sb.buy.quantity * pos.currentPrice; valued += sb.net;
+    }
+    const gain = value - valued;
+    return { count: (savebacks || []).length, gross, tax, net, value, gain, gainPct: valued > 0 ? gain / valued : null, unmatched };
   }
 
   // ---------- Row normalisation ----------
@@ -448,8 +490,10 @@
   /** Applies a transaction to a position's state (weighted average cost). */
   function applyTransaction(pos, t, warnings) {
     if (t.type === 'buy') {
-      pos.totalCost += t.amount + t.fee;
-      pos.baseCost += t.amount; // cost without fees, for the average purchase price
+      if (!t.gift) { // a gift (Stockperk) adds shares at no cost
+        pos.totalCost += t.amount + t.fee;
+        pos.baseCost += t.amount; // cost without fees, for the average purchase price
+      }
       pos.quantity += t.quantity;
     } else {
       let q = t.quantity;
@@ -634,7 +678,7 @@
 
   const API = {
     parseNumber, parseDate, parseType, currencyFromTicker, isSnapshot, positionsFromSnapshot,
-    normalizeRows, normalizePrices, calculatePositions, capitalSeries, valueSeries,
+    normalizeRows, normalizePrices, calculatePositions, savebackSummary, capitalSeries, valueSeries,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.Calculations = API;

@@ -376,7 +376,12 @@ test('DEGIRO: without cost data, everything derived is null', () => {
   assert.equal(r.summary.gain, null);
   assert.equal(r.positions[1].totalCost, null);
   assert.equal(r.positions[1].gainPct, null);
-  assert.equal(r.warnings.length, 1);
+  assert.equal(r.warnings.length, 1); // CUSTOMER_INBOUND only: Stockperk and migrations are not mentioned
+  assert.ok(!/MIGRATION|STOCKPERK/.test(r.warnings[0]));
+  const { positions } = C.calculatePositions(r.transactions.slice(2, 3), { US88160R1014: { price: 300, currency: 'EUR' } });
+  near(positions[0].totalCost, 0); // a gift is not capital invested
+  near(positions[0].quantity, 0.05);
+  near(positions[0].value, 15);
 });
 
 test('DEGIRO: same results with the numbers returned by the API', () => {
@@ -478,17 +483,20 @@ test('Trade Republic export adapter', () => {
     ['2024-02-26T17:20:42.608Z', '2024-02-26', 'DEFAULT', 'TRADING', 'BUY', 'STOCK', 'Apple', 'US0378331005', 2998320000, 166760000, -50, -1, '', 'EUR', '', '', '', '', 'a'],
     ['2024-02-26T17:21:07.584Z', '2024-02-26', 'DEFAULT', 'TRADING', 'BUY', 'STOCK', 'Microsoft', 'US5949181045', 530220000, 377200000, -20, -1, '', 'EUR', '', '', '', '', 'b'],
     ['2024-02-27T16:11:42.302481Z', '2024-02-27', 'DEFAULT', 'CASH', 'STOCKPERK', 'STOCK', 'Tesla', 'US88160R1014', '', '', 10480000, '', '', 'EUR', '', '', '', 'Stockperk', 'c'],
+    ['2024-02-27T16:11:43Z', '2024-02-27', 'DEFAULT', 'TRADING', 'BUY', 'STOCK', 'Tesla', 'US88160R1014', 50000000, 209600000, -10.48, '', '', 'EUR', '', '', '', '', 'c2'],
+    ['2024-02-28T10:00:00Z', '2024-02-28', 'DEFAULT', 'CASH', 'MIGRATION_X', '', '', '', '', '', 5, '', '', 'EUR', '', '', '', '', 'm'],
     ['2024-03-01T10:00:00Z', '2024-03-01', 'DEFAULT', 'CASH', 'CUSTOMER_INBOUND', '', '', '', '', '', 100, '', '', 'EUR', '', '', '', '', 'd'],
     ['2024-03-02T10:00:00Z', '2024-03-02', 'DEFAULT', 'TRADING', 'SELL', 'STOCK', 'Apple', 'US0378331005', 0.1, 200, 20, -1, '', 'EUR', '', '', '', '', 'e']];
   const r = C.normalizeRows(rows);
-  assert.equal(r.transactions.length, 3);
+  assert.equal(r.transactions.length, 4);
   near(r.transactions[0].quantity, 0.299832);
   near(r.transactions[0].price, 166.76);
   near(r.transactions[0].amount, 50);
   near(r.transactions[0].fee, 1);
   near(r.transactions[1].quantity, 0.053022);
-  assert.equal(r.transactions[2].type, 'sell');
-  near(r.transactions[2].quantity, 0.1);
+  assert.equal(r.transactions[2].gift, true); // the Stockperk's shares are a gift
+  assert.equal(r.transactions[3].type, 'sell');
+  near(r.transactions[3].quantity, 0.1);
   assert.equal(r.errors.length, 0); // the Stockperk is a cash movement: its shares come in their own BUY row
   assert.equal(r.transactions[0].time, '17:20');
   assert.equal(r.warnings.length, 1);
@@ -506,4 +514,22 @@ test('Trade Republic export: price with 10 lost decimals, quantity from the desc
   near(r.transactions[1].quantity, 0.033448); // no description: scale found from the amount
   near(r.transactions[1].price, 597.94);
   near(r.dividends[0].amount, 0.03);
+});
+
+test('Trade Republic: BENEFITS_SAVEBACK is a cash reward paired with its own BUY', () => {
+  const H = ['datetime', 'date', 'account_type', 'category', 'type', 'asset_class', 'name', 'symbol', 'shares', 'price', 'amount', 'fee', 'tax', 'currency', 'original_amount', 'original_currency', 'fx_rate', 'description', 'transaction_id'];
+  const r = C.normalizeRows([H,
+    ['2026-11-01T06:14:48Z', '2026-11-01', 'DEFAULT', 'CASH', 'BENEFITS_SAVEBACK', 'FUND', 'Physical Gold USD (Acc)', 'IE00B579F325', '', '', 11860000, '', -2.25, 'EUR', '', '', '', 'Cash reward allocation x', 'a'],
+    ['2026-11-02T09:27:49Z', '2026-11-02', 'DEFAULT', 'TRADING', 'BUY', 'FUND', 'Physical Gold USD (Acc)', 'IE00B579F325', 287740000, 3339800000000, -9.61, '', '', 'EUR', '', '', '', 'Savings plan execution, quantity: 0.028774', 'b']]);
+  assert.equal(r.errors.length, 0);
+  assert.equal(r.savebacks.length, 1);
+  near(r.savebacks[0].gross, 11.86);
+  near(r.savebacks[0].tax, 2.25);
+  near(r.savebacks[0].net, 9.61);
+  assert.equal(r.savebacks[0].buy, r.transactions[0]);
+  const { positions } = C.calculatePositions(r.transactions, { IE00B579F325: { price: 400, currency: 'EUR' } });
+  const s = C.savebackSummary(r.savebacks, positions);
+  near(s.value, 0.028774 * 400);
+  near(s.gain, 0.028774 * 400 - 9.61);
+  assert.equal(s.unmatched, 0);
 });
