@@ -7,7 +7,7 @@ window.CONFIG = {
   // Portfolios: one sheet tab per broker. Each is located by its gid (the number after "gid=" in the URL when
   // the tab is open) or, if omitted, by the exact tab name (`tab`).
   PORTFOLIOS: [
-    { name: 'Quantfury', gid: 1449117719 },
+    { name: 'Quantfury', tab: 'Quantfury' },
     { name: 'Trade Republic', tab: 'Trade Republic' },
     { name: 'Degiro', tab: 'Degiro' },
   ],

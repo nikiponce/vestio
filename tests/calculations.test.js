@@ -471,3 +471,39 @@ test('Quantfury: in USD the sale result is pnl_realizado_usd, as in the sheet (T
   near(r.positions[0].sales, -21.28);
   near(r.summary.realized, -21.28);
 });
+
+test('Trade Republic export adapter', () => {
+  const H = ['datetime', 'date', 'account_type', 'category', 'type', 'asset_class', 'name', 'symbol', 'shares', 'price', 'amount', 'fee', 'tax', 'currency', 'original_amount', 'original_currency', 'fx_rate', 'description', 'transaction_id'];
+  const rows = [H,
+    ['2024-02-26T17:20:42.608Z', '2024-02-26', 'DEFAULT', 'TRADING', 'BUY', 'STOCK', 'Apple', 'US0378331005', 2998320000, 166760000, -50, -1, '', 'EUR', '', '', '', '', 'a'],
+    ['2024-02-26T17:21:07.584Z', '2024-02-26', 'DEFAULT', 'TRADING', 'BUY', 'STOCK', 'Microsoft', 'US5949181045', 530220000, 377200000, -20, -1, '', 'EUR', '', '', '', '', 'b'],
+    ['2024-02-27T16:11:42.302481Z', '2024-02-27', 'DEFAULT', 'CASH', 'STOCKPERK', 'STOCK', 'Tesla', 'US88160R1014', '', '', 10480000, '', '', 'EUR', '', '', '', 'Stockperk', 'c'],
+    ['2024-03-01T10:00:00Z', '2024-03-01', 'DEFAULT', 'CASH', 'CUSTOMER_INBOUND', '', '', '', '', '', 100, '', '', 'EUR', '', '', '', '', 'd'],
+    ['2024-03-02T10:00:00Z', '2024-03-02', 'DEFAULT', 'TRADING', 'SELL', 'STOCK', 'Apple', 'US0378331005', 0.1, 200, 20, -1, '', 'EUR', '', '', '', '', 'e']];
+  const r = C.normalizeRows(rows);
+  assert.equal(r.transactions.length, 3);
+  near(r.transactions[0].quantity, 0.299832);
+  near(r.transactions[0].price, 166.76);
+  near(r.transactions[0].amount, 50);
+  near(r.transactions[0].fee, 1);
+  near(r.transactions[1].quantity, 0.053022);
+  assert.equal(r.transactions[2].type, 'sell');
+  near(r.transactions[2].quantity, 0.1);
+  assert.equal(r.errors.length, 0); // the Stockperk is a cash movement: its shares come in their own BUY row
+  assert.equal(r.transactions[0].time, '17:20');
+  assert.equal(r.warnings.length, 1);
+});
+
+test('Trade Republic export: price with 10 lost decimals, quantity from the description, mangled dividend', () => {
+  const H = ['datetime', 'date', 'account_type', 'category', 'type', 'asset_class', 'name', 'symbol', 'shares', 'price', 'amount', 'fee', 'tax', 'currency', 'original_amount', 'original_currency', 'fx_rate', 'description', 'transaction_id'];
+  const r = C.normalizeRows([H,
+    ['2025-09-09T13:55:24.765Z', '2025-09-09', 'DEFAULT', 'TRADING', 'BUY', 'FUND', 'Core S&P 500', 'IE00B5BMR087', 84570000, 5912000000000, -5, '', '', 'EUR', '', '', '', 'Savings plan execution IE00B5BMR087 iShares (Acc), quantity: 0.008457', 'a'],
+    ['2025-09-11T16:51:31Z', '2025-09-11', 'DEFAULT', 'CASH', 'DIVIDEND', 'STOCK', 'Microsoft', 'US5949181045', 530220000, '', 30000, '', -0.01, 'EUR', 0.04, 'USD', 854190, 'Cash Dividend', 'b'],
+    ['2025-09-16T13:52:53Z', '2025-09-16', 'DEFAULT', 'TRADING', 'BUY', 'FUND', 'Core S&P 500', 'IE00B5BMR087', 334480000, 5979400000000, -20, '', '', 'EUR', '', '', '', '', 'c']]);
+  assert.equal(r.errors.length, 0);
+  near(r.transactions[0].quantity, 0.008457);
+  near(r.transactions[0].price, 591.2);
+  near(r.transactions[1].quantity, 0.033448); // no description: scale found from the amount
+  near(r.transactions[1].price, 597.94);
+  near(r.dividends[0].amount, 0.03);
+});

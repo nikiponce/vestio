@@ -4,6 +4,8 @@
    - Common:    fecha_utc, instrumento, isin, divisa, operacion, cantidad, precio, importe_divisa, comision
    - Quantfury: fecha_utc, id_posicion, estado_posicion, instrumento, divisa, operacion, cantidad, precio,
                 importe_divisa, importe_usd, pnl_realizado_divisa, pnl_realizado_usd
+   - Trade Republic (export): datetime, date, account_type, category, type, asset_class, name, symbol, shares,
+                price, amount, fee, tax, currency, ..., transaction_id (see adaptTradeRepublic)
    - Legacy:    Fecha, Tipo, Activo, ISIN, Cantidad, Precio, Importe, Comisión, Moneda (also without header)
    The key of each position is isin || instrument (stored in t.isin).
 
@@ -179,6 +181,102 @@
     return null;
   }
 
+  // ---------- Trade Republic export adapter ----------
+  // Raw export of the app: one row per movement (trades, dividends, deposits, interest, card payments…).
+  // `shares` and `price` come mangled when pasted into a Sheets tab in es-ES: the decimal point is read as a
+  // thousands separator (shares have 10 decimals, price 6), e.g. 0.299832 -> 2998320000 and 166.76 -> 166760000.
+
+  const TR_REQUIRED = ['transaction_id', 'asset_class', 'category', 'shares', 'symbol'];
+
+  function isTradeRepublic(row) {
+    if (!row) return false;
+    const hs = row.map(cleanHeader);
+    return TR_REQUIRED.every(h => hs.includes(h));
+  }
+
+  /**
+   * Finds shares × price ≈ amount reading the raw values as they are first, then as mangled by the locale.
+   * `quantity` is the exact number of shares when the row's description states it ("…, quantity: 0.043894").
+   */
+  function trQuantityPrice(qRaw, pRaw, amount, quantity) {
+    // each raw value read normally and, if it looks like digits with lost decimals ("2.998.320.000"), as a plain integer
+    const readings = (raw) => [Math.abs(parseNumber(raw)), lostDecimalDigits(raw)].filter(v => v != null && !isNaN(v));
+    const prices = readings(pRaw);
+    if (quantity > 0) {
+      for (let b = 0; b <= 12; b++) for (const p0 of prices) {
+        if (matches(quantity, p0 / 10 ** b, amount)) return { q: quantity, p: p0 / 10 ** b };
+      }
+      return { q: quantity, p: amount / quantity };
+    }
+    // the export writes shares with 10 decimals and the price with 6 (older rows) or 10 (newer ones)
+    const scales = [[0, 0], [10, 6], [10, 10]];
+    for (let a = 0; a <= 10; a++) for (let b = 0; b <= 12; b++) scales.push([a, b]);
+    let best = null;
+    for (const [a, b] of scales) {
+      for (const q0 of readings(qRaw)) for (const p0 of prices) {
+        const q = q0 / 10 ** a, p = p0 / 10 ** b;
+        if (!matches(q, p, amount)) continue;
+        const err = Math.abs(q * p - amount);
+        if (!best || err < best.err - 1e-9) best = { q, p, err };
+      }
+      if (best && best.err < 0.02) break; // matches to the cent: first scale in preference order wins
+    }
+    return best;
+  }
+
+  /** Cash amounts are written with 6 decimals and get mangled too: 0.03 -> 30000, 10.48 -> 10480000. */
+  function trCashAmount(raw) {
+    const n = Math.abs(parseNumber(raw));
+    const d = lostDecimalDigits(raw);
+    const v = d != null ? d : n;
+    return Number.isInteger(v) && v >= 10000 && v % 10000 === 0 ? v / 1e6 : n;
+  }
+
+  /** Trade Republic export rows -> { transactions, dividends, errors, warnings } (same shape as normalizeRows). */
+  function adaptTradeRepublic(rows) {
+    const hs = rows[0].map(cleanHeader);
+    const col = (name) => hs.indexOf(name);
+    const C = { date: col('date'), datetime: col('datetime'), type: col('type'),
+      name: col('name'), symbol: col('symbol'), shares: col('shares'), price: col('price'), amount: col('amount'),
+      fee: col('fee'), currency: col('currency'), description: col('description') };
+    const get = (r, k) => (C[k] > -1 ? r[C[k]] : undefined);
+    const str = (v) => String(v == null ? '' : v).trim();
+    const transactions = [], dividends = [], errors = [], warnings = [];
+    const skipped = {};
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (isEmptyRow(r)) continue;
+      const n = i + 1;
+      const type = str(get(r, 'type')).toUpperCase();
+      // everything else is a cash movement. A Stockperk or Saveback is cash too: the shares it pays for come in their own BUY row
+      if (!['BUY', 'SELL', 'DIVIDEND'].includes(type)) { skipped[type || '?'] = (skipped[type || '?'] || 0) + 1; continue; }
+      const date = parseDate(get(r, 'date')) || parseDate(get(r, 'datetime'));
+      const isin = str(get(r, 'symbol')).toUpperCase();
+      const asset = str(get(r, 'name')) || isin;
+      const currency = str(get(r, 'currency')).toUpperCase() || 'EUR';
+      const amount = Math.abs(parseNumber(get(r, 'amount')));
+      if (!date) { errors.push({ row: n, reason: 'fecha no válida' }); continue; }
+      if (!isin) { errors.push({ row: n, reason: 'falta el ISIN (symbol)' }); continue; }
+      if (isNaN(amount)) { errors.push({ row: n, reason: 'importe no válido' }); continue; }
+      if (type === 'DIVIDEND') {
+        dividends.push({ row: n, date, asset, isin, currency, amount: trCashAmount(get(r, 'amount')), usdAmount: null });
+        continue;
+      }
+      const stated = str(get(r, 'description')).match(/quantity:\s*([\d.]+)/i);
+      const qp = trQuantityPrice(get(r, 'shares'), get(r, 'price'), amount, stated ? Number(stated[1]) : NaN);
+      if (!qp) { errors.push({ row: n, reason: `cantidad × precio no cuadra con el importe (${isin})` }); continue; }
+      const fee = Math.abs(parseNumber(get(r, 'fee')));
+      transactions.push({
+        row: n, date, time: parseTime(get(r, 'datetime')), type: type === 'BUY' ? 'buy' : 'sell', asset, isin,
+        quantity: qp.q, price: qp.p, amount, fee: isNaN(fee) ? 0 : fee, currency,
+        grossAmount: amount, usdAmount: null, pnlUsd: null,
+      });
+    }
+    const skippedTotal = Object.values(skipped).reduce((s, v) => s + v, 0);
+    if (skippedTotal) warnings.push(`Trade Republic: ${skippedTotal} movimientos que no son operaciones ni dividendos no se usan (${Object.entries(skipped).map(([t, c]) => `${t} ×${c}`).join(', ')}).`);
+    return { transactions, dividends, errors, warnings };
+  }
+
   // ---------- Row normalisation ----------
 
   const isEmptyRow = (r) => !r || r.every(c => c === '' || c == null);
@@ -189,6 +287,7 @@
    * Returns { transactions, errors, warnings }. Invalid rows do not break the rest.
    */
   function normalizeRows(rows, firstRow = 2) {
+    if (isTradeRepublic((rows || [])[0])) return adaptTradeRepublic(rows);
     const transactions = [];
     const dividends = [];
     const errors = [];
