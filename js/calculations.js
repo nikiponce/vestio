@@ -80,7 +80,8 @@
     dividend: ['dividendo_divisa'], dividendUsd: ['dividendo_usd'],
   };
   const PRICE_ALIASES = {
-    isin: ['isin'], instrument: ['instrumento', 'nombre'], ticker: ['ticker'],
+    isin: ['isin'], instrument: ['instrumento', 'nombre', 'name'], ticker: ['ticker'],
+    priceGf: ['precio_gf', 'precio_googlefinance', 'precio_google_finance', 'precio_google'],
     price: ['precio_actual', 'precio'], date: ['fecha_precio', 'fecha'], currency: ['divisa', 'moneda'],
   };
   // Currency each GOOGLEFINANCE exchange quotes in (for prices without a currency column)
@@ -408,19 +409,24 @@
     const errors = [];
     rows = rows || [];
     const header = headerMap(rows[0], PRICE_ALIASES);
-    const idx = header || LEGACY_PRICES;
+    let idx = header || LEGACY_PRICES;
     const start = header ? 1 : 0;
     const base = header ? 1 : 2;
     const g = (r, field) => (idx[field] != null ? r[idx[field]] : undefined);
     for (let i = start; i < rows.length; i++) {
       const r = rows[i];
       if (isEmptyRow(r)) continue;
+      // the tab can hold several tables: a row that is itself a header (e.g. row 233) sets the columns of the rows below it
+      const own = headerMap(r, PRICE_ALIASES);
+      if (own) { idx = own; continue; }
       // Indexed by isin, instrument/name, ticker and ticker without exchange ("NASDAQ:GAMA" -> "GAMA")
       const ticker = String(g(r, 'ticker') == null ? '' : g(r, 'ticker')).trim();
       const keys = [...new Set([g(r, 'isin'), g(r, 'instrument'), ticker, ticker.split(':').pop()]
         .map(v => String(v == null ? '' : v).trim().toUpperCase()).filter(Boolean))];
       if (!keys.length) continue;
-      const p = parseNumber(g(r, 'price'));
+      // GOOGLEFINANCE price first; if the cell is empty or an error (#N/A) the one filled by the Apps Script
+      const gf = parseNumber(g(r, 'priceGf'));
+      const p = gf > 0 ? gf : parseNumber(g(r, 'price'));
       if (!(p >= 0)) { errors.push({ row: i + base, reason: `precio no válido para ${keys[0]} (${g(r, 'price') ?? 'vacío'})` }); continue; }
       const currency = String(g(r, 'currency') || '').trim().toUpperCase() || currencyFromTicker(ticker);
       const entry = { ticker, price: p, currency, date: g(r, 'date') ? parseDate(g(r, 'date')) : null };

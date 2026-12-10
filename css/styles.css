@@ -32,6 +32,7 @@ h2 { margin: 0 0 12px; font-size: 1rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .portfolio { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); }
 .portfolio[hidden] { display: none; }
+.kpis[hidden] { display: none; } /* .kpis sets display:grid, which would otherwise override [hidden] */
 button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
 button.secondary { background: transparent; color: var(--accent); }
 a.button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; text-decoration: none; }

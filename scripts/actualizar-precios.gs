@@ -3,13 +3,15 @@
  * Se pega en Extensiones → Apps Script de la hoja de cálculo (no se ejecuta desde el panel).
  *
  * Fuentes: Lang & Schwarz (acciones, ETF y ETC) y, si no hay precio, Financial Times (fondos).
- * Busca los ISIN en cualquier fila y escribe en las columnas que la fila 1 llama `precio_actual` (o `precio`),
- * `divisa` y `fecha_precio` (las crea si faltan). Las filas sin ISIN no se tocan.
+ * Desde la fila PRIMERA_FILA_DATOS busca los ISIN y escribe SOLO en las columnas `precio_actual`, `divisa` y
+ * `fecha_precio` de la última cabecera (fila con `isin` y `precio_actual`) que tenga por encima. No crea columnas
+ * ni toca ninguna otra (ticker, precio_googlefinance…). Las filas sin ISIN no se tocan.
  * Si una fuente falla se conserva el precio anterior y el motivo queda en una nota de la celda.
  */
 
 const GID_PRECIOS = 108227344; // el mismo PRICES_GID de js/config.js; si no existe se busca por nombre
 const PESTANA_PRECIOS = 'Precios';
+const PRIMERA_FILA_DATOS = 233; // la tabla de precios por ISIN empieza aquí; las filas de encima no se tocan
 
 const OPCIONES = {
   muteHttpExceptions: true,
@@ -30,41 +32,39 @@ function actualizarPrecios() {
   const hoja = libro.getSheets().find(h => h.getSheetId() === GID_PRECIOS) || libro.getSheetByName(PESTANA_PRECIOS);
   if (!hoja) throw new Error(`No existe la pestaña de precios (gid ${GID_PRECIOS} ni nombre "${PESTANA_PRECIOS}").`);
   const ultimaFila = hoja.getLastRow();
-  if (ultimaFila < 2) return;
+  if (ultimaFila < PRIMERA_FILA_DATOS) return;
 
-  // Las columnas de destino las marca la fila 1, que es la cabecera que lee el panel.
   // misma limpieza que el panel: "Precio actual" y "precio_actual" son la misma cabecera
   const limpiar = (h) => String(h).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-  const cabeceras = hoja.getRange(1, 1, 1, hoja.getLastColumn()).getValues()[0].map(limpiar);
-  const buscar = (nombres) => nombres.map(n => cabeceras.indexOf(n)).find(i => i > -1);
-  const crear = (nombre) => { hoja.getRange(1, cabeceras.length + 1).setValue(nombre); cabeceras.push(nombre); return cabeceras.length - 1; };
-  const colPrecio = (buscar(['precio_actual', 'precio']) ?? crear('precio_actual')) + 1;
-  const colDivisa = (buscar(['divisa', 'moneda']) ?? crear('divisa')) + 1;
-  const colFecha = (buscar(['fecha_precio', 'fecha']) ?? crear('fecha_precio')) + 1;
-
-  // Los ISIN se buscan en cualquier fila y columna: la tabla puede empezar más abajo de otras filas de precios.
   const ES_ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
-  const datos = hoja.getRange(2, 1, ultimaFila - 1, hoja.getLastColumn()).getValues();
+  const todo = hoja.getRange(1, 1, ultimaFila, hoja.getLastColumn()).getValues();
   const hoy = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  const CLAVES = ['isin', 'instrumento', 'nombre', 'ticker']; // columnas por las que el panel encuentra un precio
   let correctos = 0, encontrados = 0;
   const fallos = [];
-  const columnasIsin = new Set();
 
-  datos.forEach((valores, i) => {
-    const c = valores.findIndex(v => ES_ISIN.test(String(v).trim().toUpperCase()));
-    if (c < 0) return; // filas sin ISIN (otras carteras, tipos de cambio, cabeceras intermedias)
-    const isin = String(valores[c]).trim().toUpperCase();
-    const fila = i + 2;
+  // Las columnas salen de la cabecera VIGENTE: la última fila por encima que tenga `isin` y `precio_actual`
+  // (la tabla que empieza en PRIMERA_FILA_DATOS puede tener su propia cabecera distinta de la fila 1).
+  // Solo se escribe en las columnas precio_actual, divisa y fecha_precio de esa cabecera: nunca se crean ni se tocan otras.
+  let cab = null;
+  todo.forEach((valores, i) => {
+    const fila = i + 1;
+    const limpias = valores.map(limpiar);
+    if (limpias.includes('isin') && limpias.includes('precio_actual')) {
+      cab = { isin: limpias.indexOf('isin'), precio: limpias.indexOf('precio_actual') + 1,
+        divisa: limpias.indexOf('divisa') + 1, fecha: limpias.indexOf('fecha_precio') + 1 }; // 0 = no existe: no se escribe
+      return;
+    }
+    if (fila < PRIMERA_FILA_DATOS || !cab) return;
+    const isin = String(valores[cab.isin] == null ? '' : valores[cab.isin]).trim().toUpperCase();
+    if (!ES_ISIN.test(isin)) return; // filas vacías o sin ISIN
     encontrados++;
-    columnasIsin.add(c);
-    const celdaPrecio = hoja.getRange(fila, colPrecio);
+    const celdaPrecio = hoja.getRange(fila, cab.precio);
     const r = buscarPrecio(isin);
     if (r.precio > 0) {
       celdaPrecio.setValue(r.precio).setNote(`Fuente: ${r.fuente}`);
-      hoja.getRange(fila, colDivisa).setValue(r.divisa);
-      hoja.getRange(fila, colFecha).setValue(hoy);
+      if (cab.divisa) hoja.getRange(fila, cab.divisa).setValue(r.divisa);
+      if (cab.fecha) hoja.getRange(fila, cab.fecha).setValue(hoy);
       correctos++;
     } else {
       celdaPrecio.setNote(`Sin actualizar el ${hoy}: ${r.error}. Se conserva el valor anterior.`);
@@ -73,10 +73,8 @@ function actualizarPrecios() {
     Utilities.sleep(300); // sin prisa con las webs de origen
   });
 
-  Logger.log(`Pestaña "${hoja.getName()}": ${encontrados} ISIN encontrados. Precio en la columna ${colPrecio}, divisa en la ${colDivisa}, fecha en la ${colFecha}.`);
-  columnasIsin.forEach(c => {
-    if (!CLAVES.includes(cabeceras[c])) Logger.log(`AVISO: los ISIN están en la columna ${c + 1}, cuya cabecera en la fila 1 es "${cabeceras[c] || '(vacía)'}". El panel solo los encontrará si esa cabecera es isin, instrumento, nombre o ticker.`);
-  });
+  if (!cab) throw new Error('No se encuentra ninguna fila de cabecera con las columnas isin y precio_actual.');
+  Logger.log(`Pestaña "${hoja.getName()}": ${encontrados} ISIN desde la fila ${PRIMERA_FILA_DATOS}.`);
   Logger.log(`${correctos} precios actualizados, ${fallos.length} sin actualizar.`);
   fallos.forEach(f => Logger.log(f));
 }

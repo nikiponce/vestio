@@ -533,3 +533,31 @@ test('Trade Republic: BENEFITS_SAVEBACK is a cash reward paired with its own BUY
   near(s.gain, 0.028774 * 400 - 9.61);
   assert.equal(s.unmatched, 0);
 });
+
+test('prices: precio_gf (GOOGLEFINANCE) first, precio_actual (Apps Script) as fallback', () => {
+  const r = C.normalizePrices([
+    ['name', 'isin', 'ticker', 'precio_gf', 'precio_actual', 'divisa', 'fecha_precio'],
+    ['MercadoLibre', 'US58733R1023', 'MLB1', 1364.2, 1342.4, 'EUR', '2026-12-10'],
+    ['Core S&P 500', 'IE00B5BMR087', 'SXR8', '#N/A', 721.93, 'EUR', '2026-12-10'],
+    ['Apple', 'US0378331005', '', '', 322.475, 'EUR', '2026-12-10']]);
+  assert.equal(r.errors.length, 0);
+  near(r.prices.US58733R1023.price, 1364.2);
+  near(r.prices.IE00B5BMR087.price, 721.93);
+  near(r.prices.US0378331005.price, 322.475);
+});
+
+test('prices: a second header row further down sets the columns of the rows below it', () => {
+  const r = C.normalizePrices([
+    ['isin', 'ticker', 'precio_actual', 'fecha_precio'],
+    ['IE00B4L5Y983', 'EUNL', 93.4, '2026-03-20'],
+    ['name', 'isin', 'ticker', 'precio_googlefinance', 'precio_actual', 'divisa', 'fecha_precio'],
+    ['Apple', 'US0378331005', '', '', 322.475, 'EUR', '2026-12-10'],
+    ['MSCI World', 'IE00BJ0KDQ92', 'XDWD', 152.85, 140.6875, 'EUR', '2026-12-10'],
+    ['Core S&P', 'IE00B5BMR087', 'SXR8', '#N/A', 721.93, 'EUR', '2026-12-10']]);
+  assert.equal(r.errors.length, 0);
+  near(r.prices.IE00B4L5Y983.price, 93.4);
+  near(r.prices.US0378331005.price, 322.475);
+  near(r.prices.IE00BJ0KDQ92.price, 152.85);
+  near(r.prices.IE00B5BMR087.price, 721.93);
+  assert.equal(r.prices.XDWD.currency, 'EUR');
+});
