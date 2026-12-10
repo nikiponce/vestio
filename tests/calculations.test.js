@@ -376,12 +376,7 @@ test('DEGIRO: without cost data, everything derived is null', () => {
   assert.equal(r.summary.gain, null);
   assert.equal(r.positions[1].totalCost, null);
   assert.equal(r.positions[1].gainPct, null);
-  assert.equal(r.warnings.length, 1); // CUSTOMER_INBOUND only: Stockperk and migrations are not mentioned
-  assert.ok(!/MIGRATION|STOCKPERK/.test(r.warnings[0]));
-  const { positions } = C.calculatePositions(r.transactions.slice(2, 3), { US88160R1014: { price: 300, currency: 'EUR' } });
-  near(positions[0].totalCost, 0); // a gift is not capital invested
-  near(positions[0].quantity, 0.05);
-  near(positions[0].value, 15);
+  assert.equal(r.warnings.length, 1);
 });
 
 test('DEGIRO: same results with the numbers returned by the API', () => {
@@ -483,7 +478,7 @@ test('Trade Republic export adapter', () => {
     ['2024-02-26T17:20:42.608Z', '2024-02-26', 'DEFAULT', 'TRADING', 'BUY', 'STOCK', 'Apple', 'US0378331005', 2998320000, 166760000, -50, -1, '', 'EUR', '', '', '', '', 'a'],
     ['2024-02-26T17:21:07.584Z', '2024-02-26', 'DEFAULT', 'TRADING', 'BUY', 'STOCK', 'Microsoft', 'US5949181045', 530220000, 377200000, -20, -1, '', 'EUR', '', '', '', '', 'b'],
     ['2024-02-27T16:11:42.302481Z', '2024-02-27', 'DEFAULT', 'CASH', 'STOCKPERK', 'STOCK', 'Tesla', 'US88160R1014', '', '', 10480000, '', '', 'EUR', '', '', '', 'Stockperk', 'c'],
-    ['2024-02-27T16:11:43Z', '2024-02-27', 'DEFAULT', 'TRADING', 'BUY', 'STOCK', 'Tesla', 'US88160R1014', 50000000, 209600000, -10.48, '', '', 'EUR', '', '', '', '', 'c2'],
+    ['2024-02-27T16:11:43Z', '2024-02-27', 'DEFAULT', 'TRADING', 'BUY', 'STOCK', 'Tesla', 'US88160R1014', 500000000, 209600000, -10.48, '', '', 'EUR', '', '', '', '', 'c2'],
     ['2024-02-28T10:00:00Z', '2024-02-28', 'DEFAULT', 'CASH', 'MIGRATION_X', '', '', '', '', '', 5, '', '', 'EUR', '', '', '', '', 'm'],
     ['2024-03-01T10:00:00Z', '2024-03-01', 'DEFAULT', 'CASH', 'CUSTOMER_INBOUND', '', '', '', '', '', 100, '', '', 'EUR', '', '', '', '', 'd'],
     ['2024-03-02T10:00:00Z', '2024-03-02', 'DEFAULT', 'TRADING', 'SELL', 'STOCK', 'Apple', 'US0378331005', 0.1, 200, 20, -1, '', 'EUR', '', '', '', '', 'e']];
@@ -499,7 +494,12 @@ test('Trade Republic export adapter', () => {
   near(r.transactions[3].quantity, 0.1);
   assert.equal(r.errors.length, 0); // the Stockperk is a cash movement: its shares come in their own BUY row
   assert.equal(r.transactions[0].time, '17:20');
-  assert.equal(r.warnings.length, 1);
+  assert.equal(r.warnings.length, 1); // CUSTOMER_INBOUND only: Stockperk and migrations are not mentioned
+  assert.ok(!/MIGRATION|STOCKPERK/.test(r.warnings[0]));
+  const { positions } = C.calculatePositions(r.transactions.slice(2, 3), { US88160R1014: { price: 300, currency: 'EUR' } });
+  near(positions[0].totalCost, 0); // a gift is not capital invested
+  near(positions[0].quantity, 0.05);
+  near(positions[0].value, 15);
 });
 
 test('Trade Republic export: price with 10 lost decimals, quantity from the description, mangled dividend', () => {
@@ -532,6 +532,11 @@ test('Trade Republic: BENEFITS_SAVEBACK is a cash reward paired with its own BUY
   near(s.value, 0.028774 * 400);
   near(s.gain, 0.028774 * 400 - 9.61);
   assert.equal(s.unmatched, 0);
+  // the saveback's purchase costs 9.61 but is not capital invested
+  near(positions[0].totalCost, 9.61);
+  near(positions[0].capital, 0);
+  near(C.calculatePositions(r.transactions, {}).summary.investedCapital, 0);
+  near(C.capitalSeries(r.transactions)[0].capital, 0);
 });
 
 test('prices: precio_gf (GOOGLEFINANCE) first, precio_actual (Apps Script) as fallback', () => {

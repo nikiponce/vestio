@@ -286,6 +286,7 @@
       });
     }
     matchSavebacks([...savebacks, ...perks], transactions);
+    savebacks.forEach(sb => { if (sb.buy) sb.buy.free = true; }); // not capital invested by the user
     // A Stockperk is a gift (referral reward): its shares are not a purchase. They count in the position but cost nothing,
     // so they do not raise the invested capital and the whole proceeds are gain when sold.
     for (const pk of perks) {
@@ -499,6 +500,7 @@
       if (!t.gift) { // a gift (Stockperk) adds shares at no cost
         pos.totalCost += t.amount + t.fee;
         pos.baseCost += t.amount; // cost without fees, for the average purchase price
+        if (t.free) pos.freeCost += t.amount + t.fee; // bought with a saveback: a real cost, but not capital put in by the user
       }
       pos.quantity += t.quantity;
     } else {
@@ -512,19 +514,21 @@
       else if (pos.quantity - q <= pos.quantity * 1e-4 + 1e-5) q = pos.quantity; // sells all but a rounding residue: close it
       const avg = pos.quantity > EPS ? pos.totalCost / pos.quantity : 0;
       const avgBase = pos.quantity > EPS ? pos.baseCost / pos.quantity : 0;
+      const avgFree = pos.quantity > EPS ? pos.freeCost / pos.quantity : 0;
       const gain = (t.amount - t.fee) * factor - avg * q;
       pos.realized += gain;
       // Quantfury gives each sale's result in USD: kept apart so a USD portfolio can use it as is
       if (t.pnlUsd != null) pos.realizedUsd += t.pnlUsd * factor; else pos.realizedNoUsd += gain;
       pos.baseCost -= avgBase * q;
       pos.totalCost -= avg * q;
+      pos.freeCost -= avgFree * q;
       pos.quantity -= q;
-      if (pos.quantity < EPS) { pos.quantity = 0; pos.totalCost = 0; pos.baseCost = 0; }
+      if (pos.quantity < EPS) { pos.quantity = 0; pos.totalCost = 0; pos.baseCost = 0; pos.freeCost = 0; }
     }
   }
 
   function newPosition(t) {
-    return { isin: t.isin, asset: t.asset, currency: t.currency, quantity: 0, totalCost: 0, baseCost: 0, realized: 0, realizedUsd: 0, realizedNoUsd: 0 };
+    return { isin: t.isin, asset: t.asset, currency: t.currency, quantity: 0, totalCost: 0, baseCost: 0, freeCost: 0, realized: 0, realizedUsd: 0, realizedNoUsd: 0 };
   }
 
   /**
@@ -597,13 +601,14 @@
       }
       const currentPrice = pr && fx != null ? pr.price * fx * k : null;
       const cost = p.totalCost * k;
+      const capital = (p.totalCost - p.freeCost) * k; // cost minus what Stockperks and savebacks paid for
       const baseCost = p.baseCost * k;
       const value = open && currentPrice != null ? p.quantity * currentPrice : null;
       const gain = value != null ? value - cost : null;
       if (open && !pr) warnings.push(`Sin precio actual para ${p.asset} (${p.isin}).`);
       return {
         ...p, open, totalCost: cost, realized: sales + divs, sales, dividends: divs, originCurrency: p.currency, currency: base,
-        avgCost: open ? cost / p.quantity : 0,
+        capital, avgCost: open ? cost / p.quantity : 0,
         avgPrice: open ? baseCost / p.quantity : 0, // average purchase price, fees excluded
         currentPrice, value, gain,
         gainPct: gain != null && cost > 0 ? gain / cost : null,
@@ -623,7 +628,7 @@
       positions, warnings,
       summary: {
         totalValue,
-        investedCapital: positions.reduce((s, p) => s + p.totalCost, 0),
+        investedCapital: positions.reduce((s, p) => s + p.capital, 0),
         gain,
         gainPct: pricedCost > 0 ? gain / pricedCost : null,
         realized: positions.reduce((s, p) => s + p.realized, 0),
@@ -642,7 +647,7 @@
       if (!map.has(t.isin)) map.set(t.isin, newPosition(t));
       applyTransaction(map.get(t.isin), t, []);
       let capital = 0;
-      map.forEach(p => { capital += p.totalCost * (rates[p.currency] ?? 1); });
+      map.forEach(p => { capital += (p.totalCost - p.freeCost) * (rates[p.currency] ?? 1); });
       if (points.length && points[points.length - 1].date === t.date) points[points.length - 1].capital = capital;
       else points.push({ date: t.date, capital });
     }
