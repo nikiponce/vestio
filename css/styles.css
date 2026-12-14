@@ -71,7 +71,7 @@ tfoot td { font-weight: 600; }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 10px; }
 .filters label.check { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--txt); padding-bottom: 6px; }
 .filters label { display: grid; gap: 2px; font-size: .78rem; color: var(--muted); }
-select, input[type=date] { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--txt); }
+select, input[type=date], input[type=number] { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--txt); }
 .pagination { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-top: 10px; font-size: .85rem; color: var(--muted); }
 .pagination label { display: flex; align-items: center; gap: 6px; }
 .p-buttons { display: flex; align-items: center; gap: 6px; }
@@ -160,7 +160,7 @@ h1 { font-size: 1.6rem; line-height: 1.15; }
 /* Flat surfaces: depth from surface color, never from shadows */
 .card, .kpis { border: 1px solid var(--card-line); box-shadow: none; border-radius: var(--r-card); }
 button, select, input[type=date], a.button { border-radius: var(--r-ctl); }
-select, input[type=date] { background: var(--secondary); }
+select, input[type=date], input[type=number] { background: var(--secondary); }
 
 /* KPI strip: oversized numeral with a small uppercase label beneath; first cell is the single vermilion feature block */
 .kpis { padding: 0; overflow: hidden; }
@@ -201,3 +201,31 @@ input[type=checkbox]:disabled { opacity: .5; cursor: not-allowed; }
 #c-capital { --box: var(--c-capital); }
 label.check, .inline-check { cursor: pointer; user-select: none; }
 .filters label.check { gap: 8px; color: var(--txt); font-size: .875rem; }
+
+/* ---- Profitability calculator ---- */
+.calc-form input[type=number] { width: 9.5rem; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--txt); }
+.calc-kpis { margin-bottom: 14px; }
+.calc-form input[type=date] { width: 9.5rem; }
+.calc-form input[readonly], .calc-form input:disabled { background: var(--secondary); color: var(--muted); }
+.calc-form select { max-width: 16rem; }
+
+/* Rentabilidad de una posición: layout compacto (mismos tokens, radio de botón 0.5rem y borde 1px) */
+.calc-form { gap: 8px 10px; margin-bottom: 8px; }
+.calc-form input[type=number], .calc-form input[type=date] { width: 8rem; padding: 4px 8px; }
+.calc-form select { padding: 4px 8px; }
+.calc-form button { padding: 4px 10px; font-size: .8rem; }
+.calc-kpis { margin-bottom: 0; padding: 2px 0; }
+.calc-kpis .kpi { padding: 8px 18px; }
+.calc-kpis .kpi strong { font-size: 1.25rem; }
+.calc-kpis .kpi span { font-size: .8rem; }
+/* Alinear checkbox y botón con la línea de los inputs (misma altura, pegados abajo) */
+.calc-form { align-items: end; }
+.calc-form input, .calc-form select, .calc-form button { box-sizing: border-box; height: 2rem; }
+.calc-form label.check { height: 2rem; padding-bottom: 0; align-items: center; }
+
+/* Hover de tabla: fila y columna */
+tbody tr:hover td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+td.col-hover, th.col-hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+tbody tr:hover td.col-hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+/* La cabecera es sticky: su fondo debe seguir opaco al resaltar la columna */
+thead th.col-hover { background: color-mix(in srgb, var(--accent) 5%, var(--card)); }

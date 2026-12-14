@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de rentabilidad</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --txt:#1c2330; --muted:#667085; --line:#dde1e8; --accent:#2f5fd0; --pos:#12805c; --neg:#c62d3a; --warn:#8a5a00; --warnbg:#fff4d6; --field:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12151b; --card:#1b2029; --txt:#e8ebf0; --muted:#98a2b3; --line:#2d3441; --accent:#7c9cf2; --pos:#3ecf95; --neg:#ff7a85; --warn:#f5c36b; --warnbg:#3a2f12; --field:#12151b; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:680px; margin:0 auto; padding:12px; display:grid; gap:10px; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  h1 { font-size:1.15rem; margin:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  label { display:grid; gap:2px; font-size:.75rem; color:var(--muted); }
+  input { font:inherit; color:var(--txt); background:var(--field); border:1px solid var(--line); border-radius:6px; padding:5px 8px; width:100%; min-width:0; }
+  input:focus-visible, button:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  input.bad { border-color:var(--neg); }
+  button { font:inherit; cursor:pointer; border:1px solid var(--line); background:transparent; color:var(--txt); border-radius:6px; padding:5px 10px; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px 10px; align-items:end; }
+  .taxf { display:flex; gap:4px; align-items:end; } .taxf label { flex:1; min-width:0; } .taxf button { padding:5px 7px; font-size:.75rem; }
+  .hint { color:var(--muted); font-size:.72rem; margin:6px 0 0; }
+  .msgs { display:grid; gap:4px; } .msgs:empty { display:none; }
+  .msg { background:var(--warnbg); color:var(--warn); border-radius:6px; padding:5px 9px; font-size:.8rem; }
+  dl { margin:0; display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  dl > div { background:var(--card); padding:6px 9px; }
+  dt { color:var(--muted); font-size:.7rem; } dd { margin:0; font-size:1rem; font-weight:650; font-variant-numeric:tabular-nums; }
+  dl > div.big dd { font-size:1.2rem; }
+  .pos { color:var(--pos); } .neg { color:var(--neg); }
+  details { margin-top:8px; font-size:.82rem; } summary { cursor:pointer; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; margin-top:4px; font-size:.8rem; font-variant-numeric:tabular-nums; }
+  th, td { text-align:right; padding:3px 6px; border-bottom:1px solid var(--line); } th:first-child, td:first-child { text-align:left; }
+  th { color:var(--muted); font-weight:500; }
+  @media (max-width:520px) { .grid, dl { grid-template-columns:repeat(2,1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Calculadora de rentabilidad</h1>
+    <button type="button" id="reset">Restablecer</button>
+  </header>
+
+  <section class="card" aria-label="Datos de la operación">
+    <div class="grid">
+      <label>Importe invertido (€) <input id="amount" inputmode="decimal" autocomplete="off"></label>
+      <label>Precio medio de compra <input id="price" inputmode="decimal" autocomplete="off"></label>
+      <label>Precio de venta <input id="sell" inputmode="decimal" autocomplete="off"></label>
+      <label>Rentabilidad objetivo (%) <input id="target" inputmode="decimal" autocomplete="off"></label>
+      <label>Comisiones totales (€) <input id="fees" inputmode="decimal" autocomplete="off"></label>
+      <div class="taxf">
+        <label>Tipo impositivo (%) <input id="tax" inputmode="decimal" autocomplete="off"></label>
+        <button type="button" id="taxauto" hidden title="Volver al cálculo automático">Auto</button>
+      </div>
+    </div>
+    <p class="hint">Precio de venta y % objetivo se calculan el uno al otro sobre el precio medio de compra. El tipo impositivo es automático hasta que lo escribas.</p>
+  </section>
+
+  <div class="msgs" id="msgs" role="status" aria-live="polite"></div>
+
+  <section class="card" aria-label="Resultado">
+    <dl>
+      <div><dt>Unidades totales</dt><dd id="o-units">–</dd></div>
+      <div><dt>Rentabilidad bruta</dt><dd id="o-grosspct">–</dd></div>
+      <div><dt>Valor final</dt><dd id="o-final">–</dd></div>
+      <div><dt>Bruto</dt><dd id="o-gross">–</dd></div>
+      <div><dt>Tras comisiones</dt><dd id="o-afterfees">–</dd></div>
+      <div><dt>Impuestos estimados</dt><dd id="o-tax">–</dd></div>
+      <div class="big"><dt>Beneficio neto final</dt><dd id="o-net">–</dd></div>
+      <div class="big"><dt>Rentabilidad neta final</dt><dd id="o-netpct">–</dd></div>
+    </dl>
+    <details>
+      <summary>Desglose de impuestos</summary>
+      <div id="taxbox"></div>
+      <p class="hint">Estimación orientativa, no es asesoramiento fiscal.</p>
+    </details>
+  </section>
+</main>
+
+<script>
+/* CORE: pure calculation, no DOM */
+const BRACKETS = [[6000, 0.19], [50000, 0.21], [200000, 0.23], [300000, 0.27], [Infinity, 0.30]];
+
+/** Accepts comma or dot as decimal separator. With both, the last one is the decimal ("1.234,56" and "1,234.56"). Empty or invalid -> NaN. */
+function parse(s) {
+  s = String(s == null ? '' : s).trim().replace(/\s|€|%/g, '');
+  if (s === '') return NaN;
+  const c = s.lastIndexOf(','), d = s.lastIndexOf('.');
+  if (c > -1 && d > -1) s = c > d ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else s = s.replace(',', '.');
+  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN;
+}
+
+/** Progressive tax on a gain: rows per bracket plus total and effective rate. */
+function taxByBrackets(gain) {
+  const rows = []; let from = 0, total = 0;
+  for (const [upTo, rate] of BRACKETS) {
+    const base = Math.max(0, Math.min(gain, upTo) - from);
+    if (base > 0) { rows.push({ from, to: upTo, rate, base, tax: base * rate }); total += base * rate; }
+    from = upTo;
+    if (gain <= upTo) break;
+  }
+  return { rows, total, effective: gain > 0 ? total / gain : 0 };
+}
+
+/**
+ * state: { amount, price, sell, fees, tax } (strings as typed; tax '' = automatic).
+ * Returns { messages, avg, invested, units, ... } with null for what cannot be computed.
+ */
+function compute(state) {
+  const messages = [];
+  const bad = { amount: false, price: false };
+  const a = parse(state.amount), p = parse(state.price);
+  const emptyA = String(state.amount).trim() === '', emptyP = String(state.price).trim() === '';
+  if (!emptyA && !(a >= 0)) { bad.amount = true; messages.push('El importe invertido no es válido o es negativo.'); }
+  if (!emptyP && !(p > 0)) { bad.price = true; messages.push('El precio de compra debe ser mayor que 0.'); }
+  const valid = !bad.amount && !bad.price && a > 0 && p > 0 ? 1 : 0;
+  const invested = valid ? a : 0, units = valid ? a / p : 0;
+  const out = { messages, bad, invested, units, valid, avg: null, sell: null, grossPct: null, final: null, gross: null, afterFees: null, tax: null, net: null, netPct: null, fees: 0, breakdown: null, autoRate: null, flatRate: null };
+  if (!valid) { if (!bad.amount && !bad.price) messages.push('Introduce el importe invertido y el precio medio de compra (mayores que 0).'); return out; }
+  out.avg = invested / units;
+  let fees = parse(state.fees); if (isNaN(fees)) fees = 0;
+  if (fees < 0) { messages.push('Las comisiones no pueden ser negativas: se tratan como 0.'); fees = 0; }
+  out.fees = fees;
+  const sell = parse(state.sell);
+  if (isNaN(sell) || sell <= 0) { messages.push('Introduce un precio de venta mayor que 0 para ver el resultado.'); return out; }
+  out.sell = sell;
+  out.grossPct = (sell - out.avg) / out.avg * 100;
+  out.final = units * sell;
+  out.gross = out.final - invested;
+  out.afterFees = out.gross - fees;
+  const gain = Math.max(0, out.afterFees);
+  out.breakdown = taxByBrackets(gain);
+  out.autoRate = out.breakdown.effective * 100;
+  const manual = parse(state.tax);
+  if (String(state.tax).trim() !== '' && !(manual >= 0 && manual <= 100)) messages.push('El tipo impositivo debe estar entre 0 y 100: se usa el cálculo automático.');
+  else if (!isNaN(manual)) out.flatRate = manual;
+  out.tax = out.flatRate != null ? gain * out.flatRate / 100 : out.breakdown.total;
+  out.net = out.afterFees - out.tax;
+  out.netPct = out.net / invested * 100;
+  return out;
+}
+/* END CORE */
+
+if (typeof document !== 'undefined') (function () {
+  const KEY = 'calc-rentabilidad.v2';
+  const DEFAULT = () => ({ amount: '350', price: '1200', sell: '1500', fees: '0', tax: '' });
+  const FIELDS = ['amount', 'price', 'sell', 'fees', 'tax'];
+  const $ = (id) => document.getElementById(id);
+  const nf = (o) => new Intl.NumberFormat('es-ES', { useGrouping: 'always', ...o });
+  const eur = nf({ style: 'currency', currency: 'EUR' });
+  const eurSigned = nf({ style: 'currency', currency: 'EUR', signDisplay: 'exceptZero' });
+  const pct = nf({ minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero' });
+  const pctPlain = nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const qty = nf({ maximumFractionDigits: 6 });
+  // Numbers written back into inputs: comma decimal, no grouping, so they can be edited and parsed again
+  const plain = (v, d) => String(Math.round(v * 10 ** d) / 10 ** d).replace('.', ',');
+
+  let state = load();
+
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && typeof s === 'object') { const d = DEFAULT(); FIELDS.forEach(f => { if (s[f] != null) d[f] = String(s[f]); }); return d; }
+    } catch (e) {}
+    return DEFAULT();
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  function setText(id, text, v) {
+    const el = $(id);
+    el.textContent = text;
+    el.classList.toggle('pos', v > 0);
+    el.classList.toggle('neg', v < 0);
+  }
+
+  /** `source` is the field being typed in: it is never overwritten. */
+  function update(source) {
+    const r = compute(state);
+    if (source !== 'target') $('target').value = r.grossPct != null ? plain(r.grossPct, 2) : '';
+    $('amount').classList.toggle('bad', r.bad.amount);
+    $('price').classList.toggle('bad', r.bad.price);
+    // Tax rate: shows the automatic rate until the user types one
+    const manual = state.tax.trim() !== '';
+    $('taxauto').hidden = !manual;
+    if (source !== 'tax' && !manual) $('tax').value = r.autoRate != null ? plain(r.autoRate, 2) : '';
+    $('tax').placeholder = 'Automático';
+
+    $('msgs').replaceChildren(...[...new Set(r.messages)].map(m => Object.assign(document.createElement('div'), { className: 'msg', textContent: m })));
+
+    const has = r.avg != null, done = r.final != null;
+    setText('o-units', has ? qty.format(r.units) : '–');
+    setText('o-grosspct', done ? pct.format(r.grossPct) + ' %' : '–', done ? r.grossPct : 0);
+    setText('o-final', done ? eur.format(r.final) : '–');
+    setText('o-gross', done ? eurSigned.format(r.gross) : '–', done ? r.gross : 0);
+    setText('o-afterfees', done ? eurSigned.format(r.afterFees) : '–', done ? r.afterFees : 0);
+    setText('o-tax', done ? eur.format(r.tax) : '–');
+    setText('o-net', done ? eurSigned.format(r.net) : '–', done ? r.net : 0);
+    setText('o-netpct', done ? pct.format(r.netPct) + ' %' : '–', done ? r.netPct : 0);
+
+    const tb = $('taxbox');
+    if (!done) tb.textContent = 'Sin datos todavía.';
+    else if (r.afterFees <= 0) tb.textContent = 'No hay ganancia tras comisiones: impuestos 0 €.';
+    else if (r.flatRate != null) tb.textContent = `Tipo plano manual del ${pctPlain.format(r.flatRate)} % sobre ${eur.format(r.afterFees)} = ${eur.format(r.tax)}.`;
+    else {
+      const rows = r.breakdown.rows.map(x => `<tr><td>${x.to === Infinity ? 'Más de ' + eur.format(x.from) : 'Hasta ' + eur.format(x.to)}</td><td>${eur.format(x.base)}</td><td>${pctPlain.format(x.rate * 100)} %</td><td>${eur.format(x.tax)}</td></tr>`).join('');
+      tb.innerHTML = `<table><thead><tr><th>Tramo</th><th>Base</th><th>Tipo</th><th>Cuota</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="3">Total · tipo medio efectivo ${pctPlain.format(r.autoRate)} %</td><td>${eur.format(r.tax)}</td></tr></tfoot></table>`;
+    }
+  }
+
+  function changed(source) { save(); update(source); }
+
+  FIELDS.forEach(f => $(f).addEventListener('input', () => { state[f] = $(f).value; changed(f); }));
+  $('taxauto').addEventListener('click', () => { state.tax = ''; changed(); });
+  $('target').addEventListener('input', () => {
+    const t = parse($('target').value), r = compute(state);
+    if (r.avg != null && !isNaN(t) && t > -100) { state.sell = plain(r.avg * (1 + t / 100), 4); $('sell').value = state.sell; }
+    changed('target');
+  });
+  $('reset').addEventListener('click', () => { state = DEFAULT(); FIELDS.forEach(f => { $(f).value = state[f]; }); changed(); });
+
+  FIELDS.forEach(f => { $(f).value = state[f]; });
+  update();
+})();
+if (typeof module !== 'undefined') module.exports = { parse, taxByBrackets, compute };
+</script>
+</body>
+</html>

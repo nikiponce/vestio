@@ -33,26 +33,26 @@ Trade Republic (CSV)  ->  Google Sheets (hoja "Transacciones" + "Precios")
 
 ### Pestaña `Transacciones` (fila 1 = cabeceras)
 
-| Col | Nombre     | Ejemplo        | Notas                                              |
-|-----|------------|----------------|----------------------------------------------------|
-| A   | Fecha      | 2026-03-14     | Formato ISO `AAAA-MM-DD`                           |
-| B   | Tipo       | Compra / Venta | Solo estos dos valores                             |
-| C   | Activo     | iShares MSCI World | Nombre legible                                 |
-| D   | ISIN       | IE00B4L5Y983   | Clave para agrupar posiciones                      |
-| E   | Cantidad   | 3.5            | Siempre positiva (el signo lo da el Tipo)          |
-| F   | Precio     | 82.41          | Precio por unidad                                  |
-| G   | Importe    | 288.44         | Cantidad x Precio                                  |
-| H   | Comisión   | 1.00           | 0 si no hay                                        |
-| I   | Moneda     | EUR            |                                                    |
+| Col | Nombre   | Ejemplo            | Notas                                     |
+| --- | -------- | ------------------ | ----------------------------------------- |
+| A   | Fecha    | 2026-03-14         | Formato ISO `AAAA-MM-DD`                  |
+| B   | Tipo     | Compra / Venta     | Solo estos dos valores                    |
+| C   | Activo   | iShares MSCI World | Nombre legible                            |
+| D   | ISIN     | IE00B4L5Y983       | Clave para agrupar posiciones             |
+| E   | Cantidad | 3.5                | Siempre positiva (el signo lo da el Tipo) |
+| F   | Precio   | 82.41              | Precio por unidad                         |
+| G   | Importe  | 288.44             | Cantidad x Precio                         |
+| H   | Comisión | 1.00               | 0 si no hay                               |
+| I   | Moneda   | EUR                |                                           |
 
 ### Pestaña `Precios` (precio actual de mercado)
 
-| Col | Nombre         | Ejemplo                          | Notas                                   |
-|-----|----------------|----------------------------------|-----------------------------------------|
-| A   | ISIN           | IE00B4L5Y983                     |                                         |
-| B   | Ticker         | EUNL                             | Para `GOOGLEFINANCE`                    |
-| C   | Precio actual  | `=GOOGLEFINANCE("EPA:EUNL")`     | Si no lo reconoce, poner a mano         |
-| D   | Fecha precio   | `=TODAY()`                       | Opcional                                |
+| Col | Nombre        | Ejemplo                      | Notas                           |
+| --- | ------------- | ---------------------------- | ------------------------------- |
+| A   | ISIN          | IE00B4L5Y983                 |                                 |
+| B   | Ticker        | EUNL                         | Para `GOOGLEFINANCE`            |
+| C   | Precio actual | `=GOOGLEFINANCE("EPA:EUNL")` | Si no lo reconoce, poner a mano |
+| D   | Fecha precio  | `=TODAY()`                   | Opcional                        |
 
 > `GOOGLEFINANCE` no reconoce todos los ISIN/ETFs europeos. Los que fallen se rellenan manualmente.
 
@@ -83,12 +83,14 @@ Por cada ISIN, recorriendo transacciones ordenadas por fecha:
 ## 6. Fases del proyecto
 
 ### Fase 0 - Preparación de datos
+
 - [ ] Descargar el CSV/historial de Trade Republic.
 - [ ] Crear la hoja de Google con las pestañas `Transacciones` y `Precios`.
 - [ ] Normalizar el CSV a las columnas de la sección 3 (fechas ISO, Tipo Compra/Venta, decimales con punto).
 - [ ] Rellenar `Precios` con ISIN y ticker.
 
 ### Fase 1 - Interfaz con datos de ejemplo
+
 - [ ] Estructura HTML y estilos CSS (responsive, modo claro/oscuro opcional).
 - [ ] Módulo `datos.js` con transacciones de ejemplo.
 - [ ] Módulo `calculos.js` (posiciones, coste medio, % cartera, rentabilidad).
@@ -97,6 +99,7 @@ Por cada ISIN, recorriendo transacciones ordenadas por fecha:
 - [ ] Pruebas de los cálculos con casos conocidos (compra, compra parcial, venta parcial, venta total).
 
 ### Fase 2 - Proyecto en Google Cloud
+
 - [ ] Crear proyecto en Google Cloud Console.
 - [ ] Activar **Google Sheets API**.
 - [ ] Configurar la **pantalla de consentimiento OAuth** (tipo Externo, modo "Testing", añadir tu cuenta como usuario de prueba).
@@ -104,6 +107,7 @@ Por cada ISIN, recorriendo transacciones ordenadas por fecha:
 - [ ] Añadir como orígenes autorizados: `http://localhost:8080` y la URL final de producción.
 
 ### Fase 3 - Conexión a Google Sheets
+
 - [ ] Módulo `auth.js`: login con Google Identity Services (`initTokenClient`), scope de solo lectura.
 - [ ] Módulo `sheets.js`: leer `Transacciones!A2:I` y `Precios!A2:D` con `values.get`.
 - [ ] Convertir filas a objetos (parseo de fechas y números, validación de columnas).
@@ -111,6 +115,7 @@ Por cada ISIN, recorriendo transacciones ordenadas por fecha:
 - [ ] Gestión de errores: token caducado, hoja vacía, columnas incorrectas, ISIN sin precio.
 
 ### Fase 4 - Integración y pulido
+
 - [ ] Sustituir datos de ejemplo por datos reales.
 - [ ] Indicador de "última actualización".
 - [ ] Manejo de filas inválidas (aviso en pantalla, no romper el panel).
@@ -118,11 +123,13 @@ Por cada ISIN, recorriendo transacciones ordenadas por fecha:
 - [ ] Revisión de accesibilidad y vista móvil.
 
 ### Fase 5 - Despliegue
+
 - [ ] Alojar en GitHub Pages o Netlify (HTTPS).
 - [ ] Añadir la URL de producción a los orígenes autorizados de OAuth.
 - [ ] Probar el flujo completo en producción.
 
 ### Fase 6 - Mejoras opcionales
+
 - [ ] Modo FIFO para ventas.
 - [ ] Dividendos (nueva pestaña `Dividendos`) y gráfico de ingresos pasivos.
 - [ ] Reparto por región/sector/tipo de activo (pestaña de metadatos).
@@ -160,14 +167,20 @@ panel-cartera/
 
 ## 9. Riesgos y puntos a vigilar
 
-| Riesgo                                        | Mitigación                                           |
-|-----------------------------------------------|------------------------------------------------------|
-| `GOOGLEFINANCE` no reconoce algunos ETFs      | Precio manual en la pestaña `Precios`                |
-| Formato del CSV de TR cambia                  | Mantener un paso de normalización separado           |
-| Decimales con coma vs. punto                  | Normalizar en la hoja; parseo defensivo en JS        |
-| Token OAuth caduca (~1 h)                     | Botón de reconexión, reintento silencioso            |
-| Cálculo no válido para fiscalidad             | Aviso en la web; usar herramienta específica para IRPF |
+| Riesgo                                   | Mitigación                                             |
+| ---------------------------------------- | ------------------------------------------------------ |
+| `GOOGLEFINANCE` no reconoce algunos ETFs | Precio manual en la pestaña `Precios`                  |
+| Formato del CSV de TR cambia             | Mantener un paso de normalización separado             |
+| Decimales con coma vs. punto             | Normalizar en la hoja; parseo defensivo en JS          |
+| Token OAuth caduca (~1 h)                | Botón de reconexión, reintento silencioso              |
+| Cálculo no válido para fiscalidad        | Aviso en la web; usar herramienta específica para IRPF |
 
 ## 10. Siguiente paso inmediato
 
 Empezar por la **Fase 1**: montar la web con datos de ejemplo y los cálculos validados, antes de tocar Google Cloud.
+
+## 11. Calculadora de rentabilidad de una posición
+
+crear una calculadora independiente para validar los cálculos de coste medio y rentabilidad de una posición concreta, con inputs de precio de compra precio venta y rentabilidad
+
+**Estado:** hecha en dos partes. (1) Tarjeta «Rentabilidad de una posición» en el panel (`js/profitability.js`), rellenada desde las posiciones. (2) Página independiente `calculadora.html`: un solo archivo sin dependencias, con importe invertido y precio medio de compra, precio de venta, comisiones, impuestos estimados por tramos del ahorro (con tipo manual opcional), modo bidireccional precio de venta ↔ rentabilidad objetivo y persistencia en `localStorage`. Tests de su lógica en `tests/calculadora.test.js`.

@@ -114,6 +114,7 @@
     Charts.render(
       Calculations.valueSeries(transactions, summary.rates, allPriced && positions.some(p => p.open) ? summary.totalValue : null, todayIso), fmt);
     Tables.load(positions, transactions, fmt);
+    Profitability.setPositions(positions, transactions, fmt);
 
     const notices = [
       ...extraNotices,
@@ -194,9 +195,29 @@
     update();
   }
 
+  // Hover de tabla: resalta la fila (CSS) y la columna (clase col-hover en las celdas del mismo índice)
+  function initTableHover() {
+    ['t-pos', 't-tx'].forEach(id => {
+      const t = $(id);
+      let col = -1;
+      const clear = () => { t.querySelectorAll('.col-hover').forEach(c => c.classList.remove('col-hover')); col = -1; };
+      t.addEventListener('mouseover', e => {
+        const cell = e.target.closest('td, th');
+        if (!cell || !t.contains(cell)) return;
+        if (cell.cellIndex === col) return;
+        clear();
+        col = cell.cellIndex;
+        for (const r of t.rows) if (r.cells.length === t.rows[0].cells.length) r.cells[col].classList.add('col-hover');
+      });
+      t.addEventListener('mouseleave', clear);
+    });
+  }
+
   initTheme();
   initPrivacy();
+  initTableHover();
   Charts.init();
+  Profitability.init();
   Tables.init();
   initPortfolios();
   $('btn-sample').addEventListener('click', showSample);

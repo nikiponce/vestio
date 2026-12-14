@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="css/styles.css?v=34">
+  <link rel="stylesheet" href="css/styles.css?v=37">
 </head>
 <body>
   <header class="top">
@@ -20,6 +20,7 @@
       <label class="portfolio" id="lbl-portfolio" hidden>Cartera <select id="sel-portfolio"></select></label>
       <button id="btn-connect" type="button">Conectar con Google</button>
       <button id="btn-refresh" type="button" hidden>Actualizar datos</button>
+      <a class="button secondary" href="calculadora.html">Calculadora</a>
       <button id="btn-sample" type="button" class="secondary">Datos de ejemplo</button>
       <button id="btn-privacy" type="button" class="icon" aria-pressed="false"></button>
       <button id="btn-theme" type="button" class="icon" aria-pressed="false"></button>
@@ -71,6 +72,29 @@
     <section class="card" data-section="watchlist" hidden>
       <h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Lista de seguimiento</h2>
       <div id="watchlist-widget"></div>
+    </section>
+
+    <section class="card" data-section="position-calc">
+      <h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Rentabilidad de una posición</h2>
+      <p class="empty" id="pos-empty" hidden>No hay posiciones abiertas con precio de compra para simular.</p>
+      <form class="filters calc-form" id="pos-form" onsubmit="return false">
+        <label>Posición <select id="pos-select"></select></label>
+        <label>Precio compra <input type="number" id="pos-buyPrice" step="any" min="0" inputmode="decimal"></label>
+        <label>Precio venta <input type="number" id="pos-sellPrice" step="any" min="0" inputmode="decimal"></label>
+        <label>Fecha compra <input type="date" id="pos-buyDate" ></label>
+        <label>Fecha venta <input type="date" id="pos-sellDate" ></label>
+        <label>Cantidad <input type="number" id="pos-quantity" step="any" min="0" inputmode="decimal"></label>
+        <label>Rentabilidad (%) <input type="number" id="pos-rate" step="any" inputmode="decimal"></label>
+        <label>Rendimiento anual (%) <input type="number" id="pos-annual" readonly tabindex="-1"></label>
+        <label>Comisiones <input type="number" id="pos-fees" step="any" min="0" inputmode="decimal"></label>
+        <button type="button" class="secondary" id="pos-reset">Valores actuales</button>
+      </form>
+      <div class="kpis calc-kpis" aria-live="polite">
+        <article class="kpi"><span>Coste total</span><strong id="pos-cost">–</strong></article>
+        <article class="kpi"><span>Valor de venta</span><strong id="pos-proceeds">–</strong></article>
+        <article class="kpi"><span>Ganancia</span><strong id="pos-gain">–</strong></article>
+        <article class="kpi"><span>Duración</span><strong id="pos-days">–</strong></article>
+      </div>
     </section>
 
     <section class="card" data-section="positions">
@@ -145,7 +169,8 @@
   <script src="js/charts.js?v=33"></script>
   <script src="js/tables.js?v=35"></script>
   <script src="js/watchlist.js?v=29"></script>
+  <script src="js/profitability.js?v=4"></script>
   <script src="js/collapse.js?v=30"></script>
-  <script src="js/app.js?v=29"></script>
+  <script src="js/app.js?v=32"></script>
 </body>
 </html>

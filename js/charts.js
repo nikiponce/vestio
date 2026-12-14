@@ -75,7 +75,31 @@ window.Charts = (function () {
   function refresh() { if (last) render(...last); }
 
   function init() {
-    ['c-range', 'c-group', 'c-value', 'c-capital'].forEach(id => $(id).addEventListener('change', refresh));
+    const IDS = ['c-range', 'c-group', 'c-value', 'c-capital'];
+    const KEY = 'vestio.chartOptions';
+    const val = (el) => el.type === 'checkbox' ? el.checked : el.value;
+    // Restore the saved options before wiring listeners
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { /* no storage */ }
+    IDS.forEach(id => {
+      const el = $(id);
+      if (!(id in saved)) return;
+      if (el.type === 'checkbox') el.checked = saved[id] === true;
+      else {
+        el.value = String(saved[id]);
+        // Sync the pill group bound to this hidden input; ignore values that match no pill
+        const group = document.querySelector('.pills[data-for="' + id + '"]');
+        const btns = group ? [...group.querySelectorAll('button')] : [];
+        if (btns.some(b => b.dataset.v === el.value)) btns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === el.value)));
+        else el.value = '';
+      }
+    });
+    IDS.forEach(id => $(id).addEventListener('change', () => {
+      const o = {};
+      IDS.forEach(k => { o[k] = val($(k)); });
+      try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* no storage */ }
+      refresh();
+    }));
     // Pill groups drive a hidden input (same id/value contract as the old selects)
     document.querySelectorAll('.pills[data-for]').forEach(group => {
       group.addEventListener('click', (e) => {
