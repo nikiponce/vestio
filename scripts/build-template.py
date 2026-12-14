@@ -15,7 +15,9 @@ PRICE_ROWS = 200  # rows with price formulas (2..201)
 QUANTFURY = ['fecha_utc', 'id_posicion', 'estado_posicion', 'instrumento', 'divisa', 'operacion', 'cantidad', 'precio',
              'importe_divisa', 'importe_usd', 'pnl_realizado_divisa', 'pnl_realizado_usd']
 TRADE_REPUBLIC = ['Fecha', 'Producto', 'Ticker', 'Tipo', 'Importe operación (€)', 'Precio (€)', 'Comisión (€)']
-DEGIRO = ['Producto', 'Symbol/ISIN', 'Cantidad', 'Precio de', 'Valor local', '', 'Valor en EUR']
+DEGIRO = ['Fecha', 'Hora', 'Producto', 'ISIN', 'Bolsa de referencia', 'Centro de ejecución', 'Número', 'Precio', '',
+          'Valor local', '', 'Valor EUR', 'Tipo de cambio', 'Comisión AutoFX',
+          'Costes de transacción y/o externos EUR', 'Total EUR', 'ID Orden']
 PRICES_HEADER = ['instrumento', 'ticker', 'precio_actual', 'fecha_precio']
 
 # Column A: every instrument seen in Quantfury (D) and Trade Republic (C), plus the USD->EUR rate row.

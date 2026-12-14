@@ -14,6 +14,7 @@ window.Tables = (function () {
     { k: 'avgPrice', t: 'Precio medio compra', f: (v, f) => na(v, f.money) },
     { k: 'avgCost', t: 'Coste medio', f: (v, f) => f.money(v) },
     { k: 'totalCost', t: 'Invertido', f: (v, f) => f.money(v) },
+    { k: 'fees', t: 'Comisiones', f: (v, f) => f.money(v) },
     { k: 'currentPrice', t: 'Precio actual', f: (v, f) => na(v, f.money) },
     { k: 'value', t: 'Valor', f: (v, f) => na(v, f.money) },
     { k: 'weightPct', t: '% cartera', f: (v, f) => (v == null ? 'n/d' : f.pct(v, false)) },

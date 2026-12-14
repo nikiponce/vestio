@@ -6,6 +6,9 @@
                 importe_divisa, importe_usd, pnl_realizado_divisa, pnl_realizado_usd
    - Trade Republic (export): datetime, date, account_type, category, type, asset_class, name, symbol, shares,
                 price, amount, fee, tax, currency, ..., transaction_id (see adaptTradeRepublic)
+   - DEGIRO (transactions export): Fecha, Hora, Producto, ISIN, Bolsa de referencia, Centro de ejecución, Número,
+                Precio, (currency), Valor local, (currency), Valor EUR, ..., Costes de transacción y/o externos EUR,
+                Total EUR, ID Orden (see adaptDegiro)
    - Legacy:    Fecha, Tipo, Activo, ISIN, Cantidad, Precio, Importe, Comisión, Moneda (also without header)
    The key of each position is isin || instrument (stored in t.isin).
 
@@ -321,6 +324,57 @@
     return { count: (savebacks || []).length, gross, tax, net, value, gain, gainPct: valued > 0 ? gain / valued : null, unmatched };
   }
 
+  // ---------- DEGIRO transactions export adapter ----------
+  // One row per order: Número is negative for a sale; costs come as negative numbers. Everything is read in EUR
+  // (Valor EUR), so the price is deduced as amount / quantity and a foreign currency or GBX quote does not matter.
+
+  const DG_REQUIRED = ['producto', 'isin', 'numero', 'valor_eur', 'id_orden'];
+
+  function isDegiro(row) {
+    if (!row) return false;
+    const hs = row.map(cleanHeader);
+    return DG_REQUIRED.every(h => hs.includes(h));
+  }
+
+  /** DEGIRO transactions rows -> { transactions, dividends, errors, warnings } (same shape as normalizeRows). */
+  function adaptDegiro(rows) {
+    const hs = rows[0].map(cleanHeader);
+    const col = (name) => hs.indexOf(name);
+    const C = { date: col('fecha'), time: col('hora'), asset: col('producto'), isin: col('isin'), quantity: col('numero'),
+      eur: col('valor_eur'), total: col('total_eur'), fxFee: col('comision_autofx'), fee: col('costes_de_transaccion_y_o_externos_eur') };
+    const str = (v) => String(v == null ? '' : v).trim();
+    const transactions = [], errors = [], warnings = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (isEmptyRow(r)) continue;
+      const n = i + 1;
+      const date = parseDate(r[C.date]);
+      const isin = str(r[C.isin]).toUpperCase();
+      const asset = str(r[C.asset]) || isin;
+      // Número uses "," for thousands ("4,573" shares) and "." for decimals: parseNumber would read the former as 4.573
+      const qRaw = r[C.quantity];
+      const signed = typeof qRaw === 'string' && /^\s*-?\d{1,3}(,\d{3})+(\.\d+)?\s*$/.test(qRaw) ? Number(qRaw.replace(/,/g, '')) : parseNumber(qRaw);
+      let amount = Math.abs(parseNumber(C.eur > -1 ? r[C.eur] : NaN));
+      const fee = (v) => { const x = Math.abs(parseNumber(v)); return isNaN(x) ? 0 : x; };
+      const costs = fee(C.fee > -1 ? r[C.fee] : null) + fee(C.fxFee > -1 ? r[C.fxFee] : null);
+      if (!date) { errors.push({ row: n, reason: 'fecha no válida' }); continue; }
+      if (!isin) { errors.push({ row: n, reason: 'falta el ISIN' }); continue; }
+      if (isNaN(signed) || signed === 0) { errors.push({ row: n, reason: `número de acciones no válido (${isin})` }); continue; }
+      if (isNaN(amount) && C.total > -1) { // fall back to Total EUR, which already includes the costs
+        const total = Math.abs(parseNumber(r[C.total]));
+        if (!isNaN(total)) amount = signed < 0 ? total + costs : total - costs;
+      }
+      if (isNaN(amount)) { errors.push({ row: n, reason: `importe en EUR no válido (${isin})` }); continue; }
+      const quantity = Math.abs(signed);
+      transactions.push({
+        row: n, date, time: parseTime(`${date} ${str(r[C.time])}`), type: signed < 0 ? 'sell' : 'buy', asset, isin,
+        quantity, price: amount / quantity, amount, fee: costs, currency: 'EUR',
+        grossAmount: amount, usdAmount: null, pnlUsd: null,
+      });
+    }
+    return { transactions, dividends: [], errors, warnings, savebacks: [] };
+  }
+
   // ---------- Row normalisation ----------
 
   const isEmptyRow = (r) => !r || r.every(c => c === '' || c == null);
@@ -332,6 +386,7 @@
    */
   function normalizeRows(rows, firstRow = 2) {
     if (isTradeRepublic((rows || [])[0])) return adaptTradeRepublic(rows);
+    if (isDegiro((rows || [])[0])) return adaptDegiro(rows);
     const transactions = [];
     const dividends = [];
     const errors = [];
@@ -428,6 +483,8 @@
       // GOOGLEFINANCE price first; if the cell is empty or an error (#N/A) the one filled by the Apps Script
       const gf = parseNumber(g(r, 'priceGf'));
       const p = gf > 0 ? gf : parseNumber(g(r, 'price'));
+      const blank = (v) => v == null || String(v).trim() === '';
+      if (isNaN(p) && blank(g(r, 'price')) && blank(g(r, 'priceGf'))) continue; // listed but not priced yet (no ticker): the position just shows no value
       if (!(p >= 0)) { errors.push({ row: i + base, reason: `precio no válido para ${keys[0]} (${g(r, 'price') ?? 'vacío'})` }); continue; }
       const currency = String(g(r, 'currency') || '').trim().toUpperCase() || currencyFromTicker(ticker);
       const entry = { ticker, price: p, currency, date: g(r, 'date') ? parseDate(g(r, 'date')) : null };
@@ -496,6 +553,7 @@
 
   /** Applies a transaction to a position's state (weighted average cost). */
   function applyTransaction(pos, t, warnings) {
+    pos.fees += t.fee || 0; // every fee paid on the position, buys and sells, whether it is still open or not
     if (t.type === 'buy') {
       if (!t.gift) { // a gift (Stockperk) adds shares at no cost
         pos.totalCost += t.amount + t.fee;
@@ -528,7 +586,7 @@
   }
 
   function newPosition(t) {
-    return { isin: t.isin, asset: t.asset, currency: t.currency, quantity: 0, totalCost: 0, baseCost: 0, freeCost: 0, realized: 0, realizedUsd: 0, realizedNoUsd: 0 };
+    return { isin: t.isin, asset: t.asset, currency: t.currency, quantity: 0, totalCost: 0, baseCost: 0, freeCost: 0, fees: 0, realized: 0, realizedUsd: 0, realizedNoUsd: 0 };
   }
 
   /**
@@ -603,12 +661,13 @@
       const cost = p.totalCost * k;
       const capital = (p.totalCost - p.freeCost) * k; // cost minus what Stockperks and savebacks paid for
       const baseCost = p.baseCost * k;
+      const fees = p.fees * k;
       const value = open && currentPrice != null ? p.quantity * currentPrice : null;
       const gain = value != null ? value - cost : null;
       if (open && !pr) warnings.push(`Sin precio actual para ${p.asset} (${p.isin}).`);
       return {
         ...p, open, totalCost: cost, realized: sales + divs, sales, dividends: divs, originCurrency: p.currency, currency: base,
-        capital, avgCost: open ? cost / p.quantity : 0,
+        capital, fees, avgCost: open ? cost / p.quantity : 0,
         avgPrice: open ? baseCost / p.quantity : 0, // average purchase price, fees excluded
         currentPrice, value, gain,
         gainPct: gain != null && cost > 0 ? gain / cost : null,

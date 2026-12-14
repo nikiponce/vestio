@@ -36,6 +36,12 @@ El panel lee desde la **fila 1** y localiza las columnas por su **nombre**, no p
 - El importe no incluye la comisión: una compra cuesta importe + comisión y una venta ingresa importe − comisión.
 - La divisa es EUR. La posición se identifica por el ticker (`NASDAQ:NOVA`).
 
+**Degiro** (exportación de transacciones, pegada tal cual): `Fecha, Hora, Producto, ISIN, …, Número, Precio, Valor local, Valor EUR, …, Costes de transacción y/o externos EUR, Total EUR, ID Orden`.
+
+- `Número` negativo es una venta. La fecha va como `dd-mm-aaaa`.
+- Todo se lee en EUR (`Valor EUR`); el precio se deduce como valor / número. La comisión es `Costes de transacción` + `Comisión AutoFX`.
+- Para valorar la posición hace falta su fila en `Precios` (por `isin`). La antigua exportación "Portfolio" (`Producto, Symbol/ISIN, Cantidad…`) sigue funcionando como instantánea.
+
 **Antiguo**: `Fecha, Tipo, Activo, ISIN, Cantidad, Precio, Importe, Comisión, Moneda` (con o sin cabecera).
 
 Se pueden mezclar Quantfury y Trade Republic en la misma pestaña si comparten cabeceras (el común es un subconjunto del de Quantfury).
@@ -56,7 +62,7 @@ El botón **Descargar plantilla** (o `template/vestio-template.xlsx`) trae las p
 - `B`: ticker (por defecto igual que `A`; sobrescríbelo si el ticker de Google Finance es distinto, p. ej. `CURRENCY:BTCUSD`).
 - `C`: `=IFERROR(GOOGLEFINANCE(B2), "")`. `D`: fecha de hoy cuando hay precio.
 
-Las fórmulas están en sintaxis de Google Sheets: sube el archivo a Drive y ábrelo como hoja de Google. Se regenera con `python3 scripts/build-template.py`. Degiro no necesita precios (su exportación ya trae el valor en EUR).
+Las fórmulas están en sintaxis de Google Sheets: sube el archivo a Drive y ábrelo como hoja de Google. Se regenera con `python3 scripts/build-template.py`. Para Degiro añade sus ISIN a `Precios` si quieres valorar las posiciones abiertas.
 
 ## Conectar con tu hoja
 

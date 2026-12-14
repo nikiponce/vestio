@@ -566,3 +566,63 @@ test('prices: a second header row further down sets the columns of the rows belo
   near(r.prices.IE00B5BMR087.price, 721.93);
   assert.equal(r.prices.XDWD.currency, 'EUR');
 });
+
+test('DEGIRO transactions export adapter', () => {
+  const H = ['Fecha', 'Hora', 'Producto', 'ISIN', 'Bolsa de referencia', 'Centro de ejecución', 'Número', 'Precio', '', 'Valor local', '', 'Valor EUR', 'Tipo de cambio', 'Comisión AutoFX', 'Costes de transacción y/o externos EUR', 'Total EUR', 'ID Orden'];
+  const r = C.normalizeRows([H,
+    ['09-11-2026', '13:50', 'NEWPRINCES S.P.A.', 'IT0005385213', 'MIL', 'MTAA', -72, '26.0000', 'EUR', '1,872.00', 'EUR', '1,872.00', '0.0000', '0.00', '-4.90', '1,867.10', 'a'],
+    ['16-09-2026', '10:00', 'NEWPRINCES S.P.A.', 'IT0005385213', 'MIL', 'MTAA', 32, '17.2000', 'EUR', '-550.40', 'EUR', '-550.40', '0.0000', '0.00', '-4.90', '-555.30', 'b'],
+    ['22-05-2026', '09:35', 'NEWPRINCES S.P.A.', 'IT0005385213', 'MIL', 'MTAA', 40, '15.8000', 'EUR', '-632.00', 'EUR', '-632.00', '0.0000', '0.00', '-4.90', '-636.90', 'c']]);
+  assert.equal(r.errors.length, 0);
+  assert.equal(r.transactions.length, 3);
+  const [sell, buy2, buy1] = r.transactions;
+  assert.equal(sell.type, 'sell');
+  assert.equal(sell.date, '2026-11-09');
+  assert.equal(sell.time, '13:50');
+  near(sell.quantity, 72);
+  near(sell.price, 26);
+  near(sell.amount, 1872);
+  near(sell.fee, 4.9);
+  assert.equal(buy1.type, 'buy');
+  near(buy1.amount, 632);
+  near(buy2.price, 17.2);
+  const { positions, summary } = C.calculatePositions(r.transactions, {});
+  assert.equal(positions[0].open, false);
+  near(positions[0].realized, 1872 - 4.9 - (632 + 550.4 + 9.8)); // sold all 72: proceeds net of costs - total cost
+  near(summary.realized, positions[0].realized);
+});
+
+test('DEGIRO export: foreign currencies, GBX and thousands separator in Número', () => {
+  const H = ['Fecha', 'Hora', 'Producto', 'ISIN', 'Bolsa de referencia', 'Centro de ejecución', 'Número', 'Precio', '', 'Valor local', '', 'Valor EUR', 'Tipo de cambio', 'Comisión AutoFX', 'Costes de transacción y/o externos EUR', 'Total EUR', 'ID Orden'];
+  const r = C.normalizeRows([H,
+    ['09-12-2026', '21:22', 'KOSMOS ENERGY LTD.', 'US5006881065', 'NSY', 'XNYS', '219', '1.5000', 'USD', '-328.50', 'USD', '-302.46', '1.0861', '-0.76', '-2.00', '-305.22', 'a'],
+    ['24-11-2026', '16:29', 'GULF MARINE SERVICES PLC', 'GB00BJVWTM27', 'LSE', 'XLON', '4,573', '16.3000', 'GBX', '-74,539.90', 'GBX', '-890.88', '83.6701', '-2.23', '-4.90', '-898.01', 'b']]);
+  assert.equal(r.errors.length, 0);
+  near(r.transactions[0].amount, 302.46);
+  near(r.transactions[0].fee, 2.76);
+  near(r.transactions[1].quantity, 4573);
+  near(r.transactions[1].price, 890.88 / 4573);
+  near(r.transactions[1].amount + r.transactions[1].fee, 898.01);
+});
+
+test('prices: a row with ISIN but empty price is skipped without an error; unreadable text still is one', () => {
+  const r = C.normalizePrices([
+    ['instrumento', 'isin', 'ticker', 'precio_actual'],
+    ['NEWPRINCES S.P.A.', 'IT0005385213', '', ''],
+    ['ALANTRA PARTNERS, S.A.', 'ES0126501131', 'BME:ALNT', 8.9],
+    ['ROTO', 'US0000000001', 'X', 'abc']]);
+  assert.equal(r.errors.length, 1);
+  assert.equal(r.errors[0].row, 4);
+  assert.equal(r.prices.IT0005385213, undefined);
+  near(r.prices.ES0126501131.price, 8.9);
+});
+
+test('positions: fees paid add up over buys and sells, also when the position is closed', () => {
+  const r = C.normalizeRows([
+    ['Fecha', 'Hora', 'Producto', 'ISIN', 'Bolsa de referencia', 'Centro de ejecución', 'Número', 'Precio', '', 'Valor local', '', 'Valor EUR', 'Tipo de cambio', 'Comisión AutoFX', 'Costes de transacción y/o externos EUR', 'Total EUR', 'ID Orden'],
+    ['01-02-2026', '10:00', 'X', 'US0000000001', 'NSY', 'XNYS', '10', '10', 'USD', '-100', 'USD', '-90', '1.1', '-0.5', '-2', '-92.5', 'a'],
+    ['01-03-2026', '10:00', 'X', 'US0000000001', 'NSY', 'XNYS', '-10', '12', 'USD', '120', 'USD', '110', '1.1', '-0.5', '-2', '107.5', 'b']]);
+  const p = C.calculatePositions(r.transactions, {}).positions[0];
+  near(p.fees, 5);
+  assert.equal(p.open, false);
+});
