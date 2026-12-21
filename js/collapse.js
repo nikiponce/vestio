@@ -24,19 +24,42 @@
     btn.replaceChildren(...h2.childNodes); // keeps the section icon
     h2.replaceChildren(btn);
 
-    const apply = (isClosed) => {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let running = null;
+    /** Folds or unfolds the body; `animate` is false for the initial state and for reduced motion. */
+    const apply = (isClosed, animate) => {
       card.classList.toggle('collapsed', isClosed);
       btn.setAttribute('aria-expanded', String(!isClosed));
-      body.hidden = isClosed;
-      if (!isClosed) window.dispatchEvent(new Event('resize')); // charts drawn while hidden need to re-measure
+      const from = body.hidden ? 0 : body.offsetHeight; // current height, also mid-animation
+      if (running) running.cancel();
+      running = null;
+      if (!animate || calm.matches) {
+        body.hidden = isClosed;
+        if (!isClosed) window.dispatchEvent(new Event('resize')); // charts drawn while hidden need to re-measure
+        return;
+      }
+      body.hidden = false;
+      const to = isClosed ? 0 : body.scrollHeight;
+      body.style.overflow = 'hidden';
+      running = body.animate(
+        [{ height: from + 'px', opacity: isClosed ? 1 : 0 }, { height: to + 'px', opacity: isClosed ? 0 : 1 }],
+        { duration: 240, easing: 'cubic-bezier(.4, 0, .2, 1)' });
+      const a = running;
+      a.onfinish = () => {
+        if (running !== a) return;
+        running = null;
+        body.style.overflow = '';
+        body.hidden = isClosed;
+        if (!isClosed) window.dispatchEvent(new Event('resize'));
+      };
     };
-    apply(closed.includes(key));
+    apply(closed.includes(key), false);
     btn.addEventListener('click', () => {
       const isClosed = !card.classList.contains('collapsed');
       closed = closed.filter(k => k !== key);
       if (isClosed) closed.push(key);
       save();
-      apply(isClosed);
+      apply(isClosed, true);
     });
   });
 })();

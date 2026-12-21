@@ -127,6 +127,15 @@
     $('status').textContent = `${source} · ${snapshot ? positions.length + ' posiciones (instantánea)' : transactions.length + ' transacciones'} · actualizado ${new Date().toLocaleString('es-ES')}`;
   }
 
+  /** Plays a one-off CSS animation class on <html> (see "Motion" in styles.css). */
+  function play(cls, ms) {
+    const root = document.documentElement;
+    root.classList.remove(cls);
+    void root.offsetWidth; // restart the animation if it was still running
+    root.classList.add(cls);
+    setTimeout(() => root.classList.remove(cls), ms);
+  }
+
   function showSample() {
     Watchlist.render(SAMPLE_DATA.watchlist);
     paint(SAMPLE_DATA.transactions, SAMPLE_DATA.prices, 'Datos de ejemplo');
@@ -135,6 +144,9 @@
   async function loadFromGoogle(connect) {
     const controls = [$('btn-connect'), $('btn-refresh'), $('sel-portfolio')];
     controls.forEach(b => (b.disabled = true));
+    $('btn-refresh').classList.add('busy');
+    document.querySelector('main').classList.add('loading');
+    let ok = false;
     try {
       if (connect) await Auth.connect();
       if (!portfolios.length) throw new Error('Define al menos una cartera en PORTFOLIOS (js/config.js).');
@@ -146,10 +158,14 @@
       paint(transactions, prices, `Google Sheets · ${portfolio.name}`, warnings);
       $('btn-connect').hidden = true;
       $('btn-refresh').hidden = false;
+      ok = true;
     } catch (e) {
       showNotices([e.message || 'Error al leer la hoja.'], true);
     } finally {
       controls.forEach(b => (b.disabled = false));
+      $('btn-refresh').classList.remove('busy');
+      document.querySelector('main').classList.remove('loading');
+      if (ok) play('anim-refresh', 900);
     }
   }
 
@@ -169,10 +185,16 @@
     };
     btn.addEventListener('click', () => {
       const theme = isDark() ? 'light' : 'dark';
-      root.dataset.theme = theme;
-      try { localStorage.setItem('vestio.theme', theme); } catch (e) { /* no storage */ }
-      update();
-      Charts.refresh();
+      const swap = () => {
+        root.dataset.theme = theme;
+        try { localStorage.setItem('vestio.theme', theme); } catch (e) { /* no storage */ }
+        update();
+        Charts.refresh();
+      };
+      // Cross-fade the whole page when the browser supports it; otherwise a colour transition
+      if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(swap);
+      else { play('anim-theme', 450); swap(); }
+      btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop');
     });
     update();
   }
@@ -190,6 +212,8 @@
       hidden = !hidden;
       try { localStorage.setItem('vestio.hideAmounts', hidden ? '1' : '0'); } catch (e) { /* no storage */ }
       update();
+      play('anim-reveal', 600);
+      btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop');
       if (lastPaint) paint(...lastPaint);
     });
     update();
@@ -220,7 +244,7 @@
   Profitability.init();
   Tables.init();
   initPortfolios();
-  $('btn-sample').addEventListener('click', showSample);
+  $('btn-sample').addEventListener('click', () => { showSample(); play('anim-refresh', 900); });
   $('btn-connect').addEventListener('click', () => {
     if (!configured) return showNotices(['Rellena CLIENT_ID y SPREADSHEET_ID en js/config.js para conectar con tu hoja.'], true);
     loadFromGoogle(true);

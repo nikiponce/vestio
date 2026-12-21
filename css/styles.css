@@ -83,7 +83,6 @@ select, input[type=date], input[type=number] { font: inherit; padding: 6px 8px; 
 
 .card h2 { margin: 0; }
 .card-body { margin-top: 12px; }
-.card.collapsed .card-body { display: none; }
 .collapse-toggle { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; cursor: pointer; font: inherit; font-weight: 600; color: var(--txt); }
 .collapse-toggle::before { content: '▾'; color: var(--muted); transition: transform .15s; }
 .card.collapsed .collapse-toggle::before { transform: rotate(-90deg); }
@@ -269,3 +268,29 @@ thead th.col-hover { background: color-mix(in srgb, var(--accent) 5%, var(--card
 /* Link-styled button (footer) */
 button.link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; } border-radius: 0;
 button.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+
+/* ---- Motion: theme switch, amounts hide/show, data refresh. Everything is off under prefers-reduced-motion. ---- */
+@keyframes pop { 0% { transform: scale(.6) rotate(-40deg); opacity: .3; } 60% { transform: scale(1.15) rotate(8deg); opacity: 1; } 100% { transform: none; } }
+@keyframes reveal { from { filter: blur(7px); opacity: .25; } to { filter: none; opacity: 1; } }
+@keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 50% { opacity: .55; } }
+button.icon.pop svg { animation: pop .45s ease-out; }
+/* Theme fallback (no View Transitions): colours ease over instead of snapping */
+.anim-theme *, .anim-theme *::before, .anim-theme *::after { transition: background-color .4s ease, color .4s ease, border-color .4s ease, fill .4s ease, stroke .4s ease !important; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; }
+/* Amounts: values blur in when they are hidden or shown again */
+.anim-reveal .kpi strong, .anim-reveal .kpi small, .anim-reveal tbody td, .anim-reveal tfoot td, .anim-reveal .cv-result strong { animation: reveal .5s ease-out; }
+/* Refresh: spinner on the button, KPIs pulse while loading, then cards rise in */
+#btn-refresh.busy::before { content: ''; display: inline-block; width: .8em; height: .8em; margin-right: 8px; vertical-align: -.1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+main.loading .kpis { animation: pulse 1s ease-in-out infinite; }
+.anim-refresh .kpi, .anim-refresh .widgets > .card { animation: rise .45s ease-out backwards; }
+.anim-refresh .kpi:nth-child(2), .anim-refresh .widgets > .card:nth-child(2) { animation-delay: .05s; }
+.anim-refresh .kpi:nth-child(3), .anim-refresh .widgets > .card:nth-child(3) { animation-delay: .1s; }
+.anim-refresh .kpi:nth-child(4), .anim-refresh .widgets > .card:nth-child(4) { animation-delay: .15s; }
+.anim-refresh .kpi:nth-child(5), .anim-refresh .widgets > .card:nth-child(5) { animation-delay: .2s; }
+.anim-refresh .widgets > .card:nth-child(n+6) { animation-delay: .25s; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
