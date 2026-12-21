@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="css/styles.css?v=37">
+  <link rel="stylesheet" href="css/styles.css?v=38">
 </head>
 <body>
   <header class="top">
@@ -72,6 +72,19 @@
     <section class="card" data-section="watchlist" hidden>
       <h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Lista de seguimiento</h2>
       <div id="watchlist-widget"></div>
+    </section>
+
+    <section class="card" data-section="currency">
+      <h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h13l-3-3"/><path d="M17 17H4l3 3"/></svg>Conversor EUR → USD</h2>
+      <form class="currency" onsubmit="return false">
+        <label>Euros (EUR) <input id="cv-a" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+        <label>Dólares (USD) <input id="cv-b" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+        <label>1 EUR = … USD <input id="cv-rate" inputmode="decimal" autocomplete="off"></label>
+        <button type="button" id="cv-refresh">Actualizar</button>
+      </form>
+      <div class="cv-result" id="cv-result" aria-live="polite" hidden><span id="cv-label"></span><strong id="cv-line"></strong></div>
+      <p class="note" id="cv-msg" role="status"></p>
+      <p class="note" id="cv-src">Edita cualquier campo y los demás se recalculan.</p>
     </section>
 
     <section class="card" data-section="position-calc">
@@ -169,6 +182,7 @@
   <script src="js/charts.js?v=33"></script>
   <script src="js/tables.js?v=35"></script>
   <script src="js/watchlist.js?v=29"></script>
+  <script src="js/currency.js?v=2"></script>
   <script src="js/profitability.js?v=4"></script>
   <script src="js/collapse.js?v=30"></script>
   <script src="js/app.js?v=32"></script>

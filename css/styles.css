@@ -119,6 +119,10 @@ thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; 
   main > * { grid-column: 1 / -1; }
   main > .card[data-section="chart"]:has(~ .card[data-section="watchlist"]:not([hidden])) { grid-column: span 8; }
   main > .card[data-section="watchlist"] { grid-column: span 4; }
+  /* Converter sits under the watchlist (right column); the position calculator fills the space beside it */
+  main { grid-auto-flow: dense; }
+  main > .card[data-section="currency"] { grid-column: 9 / span 4; }
+  main > .card[data-section="position-calc"] { grid-column: span 8; }
   .chart { height: 340px; }
 }
 @media (max-width: 760px) {
@@ -229,3 +233,18 @@ td.col-hover, th.col-hover { background: color-mix(in srgb, var(--accent) 5%, tr
 tbody tr:hover td.col-hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 /* La cabecera es sticky: su fondo debe seguir opaco al resaltar la columna */
 thead th.col-hover { background: color-mix(in srgb, var(--accent) 5%, var(--card)); }
+
+/* Currency converter widget: flat card, secondary-surface controls, result as the vermilion feature block */
+.currency { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+.currency label { display: grid; gap: 2px; font-size: .78rem; color: var(--muted); }
+.currency label.wide { grid-column: 1 / -1; }
+.currency input { font: inherit; width: 100%; min-width: 0; height: 2rem; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--secondary); color: var(--txt); font-variant-numeric: tabular-nums; }
+.currency input::placeholder { color: var(--muted); }
+.currency input.bad { border-color: var(--neg); }
+.currency button { height: 2rem; padding: 4px 10px; font-size: .8rem; }
+.cv-result { margin: 12px 0 8px; padding: 14px 18px; border-radius: var(--r-card); background: var(--accent); color: var(--on-accent); }
+.cv-result span { display: block; text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; font-weight: 500; opacity: .85; }
+.cv-result strong { display: block; font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cv-result[hidden] { display: none; }
+#cv-msg { color: var(--neg); }
+#cv-msg:empty { display: none; }
