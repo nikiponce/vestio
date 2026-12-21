@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="css/styles.css?v=38">
+  <link rel="stylesheet" href="css/styles.css?v=41">
 </head>
 <body>
   <header class="top">
@@ -20,8 +20,7 @@
       <label class="portfolio" id="lbl-portfolio" hidden>Cartera <select id="sel-portfolio"></select></label>
       <button id="btn-connect" type="button">Conectar con Google</button>
       <button id="btn-refresh" type="button" hidden>Actualizar datos</button>
-      <a class="button secondary" href="calculadora.html">Calculadora</a>
-      <button id="btn-sample" type="button" class="secondary">Datos de ejemplo</button>
+      <button id="btn-layout" type="button" class="icon" aria-haspopup="dialog" aria-label="Configurar widgets" title="Configurar widgets"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
       <button id="btn-privacy" type="button" class="icon" aria-pressed="false"></button>
       <button id="btn-theme" type="button" class="icon" aria-pressed="false"></button>
     </div>
@@ -44,6 +43,7 @@
       <article class="kpi"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Ganancia del saveback</span><strong id="sb-gain">–</strong><small id="sb-gain-pct"></small></article>
     </section>
 
+    <div class="widgets" id="widgets">
     <section class="card" data-section="chart">
       <h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>Evolución del valor de la cartera</h2>
       <form class="filters" id="chart-filters" onsubmit="return false">
@@ -164,12 +164,15 @@
         </div>
       </div>
     </section>
+    </div>
 
     <p class="note">Panel de <strong>seguimiento</strong> con coste medio ponderado. No sirve para la declaración de la renta (en España las ventas tributan por FIFO).</p>
   </main>
 
   <footer class="foot">
     <a class="link" href="template/vestio-template.xlsx" download>Descargar plantilla</a>
+    · <a class="link" href="calculadora.html">Calculadora de rentabilidad</a>
+    · <button id="btn-sample" type="button" class="link">Datos de ejemplo</button>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -185,6 +188,7 @@
   <script src="js/currency.js?v=2"></script>
   <script src="js/profitability.js?v=4"></script>
   <script src="js/collapse.js?v=30"></script>
+  <script src="js/layout.js?v=1"></script>
   <script src="js/app.js?v=32"></script>
 </body>
 </html>

@@ -113,16 +113,10 @@ select, input[type=date], input[type=number] { font: inherit; padding: 6px 8px; 
 /* Tables: softer header */
 thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; }
 
-/* Wide screens: 12-column layout. Chart + watchlist share a row; tables get the full width. */
+/* Wide screens: tables get the full width; widgets live in the .widgets grid (see js/layout.js). */
 @media (min-width: 1100px) {
   main { grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; }
   main > * { grid-column: 1 / -1; }
-  main > .card[data-section="chart"]:has(~ .card[data-section="watchlist"]:not([hidden])) { grid-column: span 8; }
-  main > .card[data-section="watchlist"] { grid-column: span 4; }
-  /* Converter sits under the watchlist (right column); the position calculator fills the space beside it */
-  main { grid-auto-flow: dense; }
-  main > .card[data-section="currency"] { grid-column: 9 / span 4; }
-  main > .card[data-section="position-calc"] { grid-column: span 8; }
   .chart { height: 340px; }
 }
 @media (max-width: 760px) {
@@ -149,9 +143,9 @@ thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; 
 .pills > .ico { width: 14px; height: 14px; margin-right: 4px; }
 .pills button[aria-pressed="true"] { background: var(--txt); color: var(--card); box-shadow: none; }
 
-.foot { padding: 8px 24px 28px; text-align: center; font-size: .82rem; }
-a.link { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
-a.link:hover { color: var(--txt); text-decoration-color: currentColor; }
+.foot { color: var(--muted); padding: 8px 24px 28px; text-align: center; font-size: .82rem; }
+a.link, button.link { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+a.link:hover, button.link:hover { color: var(--txt); text-decoration-color: currentColor; }
 a.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
 
 
@@ -248,3 +242,30 @@ thead th.col-hover { background: color-mix(in srgb, var(--accent) 5%, var(--card
 .cv-result[hidden] { display: none; }
 #cv-msg { color: var(--neg); }
 #cv-msg:empty { display: none; }
+
+/* Widget grid: 12 columns, each card spans --span (set by js/layout.js); one column on narrow screens */
+.widgets { display: grid; gap: 16px; align-items: start; }
+.widgets > .card.is-off { display: none; }
+@media (min-width: 1100px) {
+  .widgets { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .widgets > .card { grid-column: span var(--span, 12); }
+}
+
+/* Widget configurator dialog */
+#layout-dialog { width: min(34rem, calc(100vw - 32px)); padding: 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); color: var(--txt); }
+#layout-dialog::backdrop { background: color-mix(in srgb, var(--bg) 70%, transparent); }
+#layout-dialog h2 { display: flex; margin: 0 0 4px; }
+#layout-dialog .note { margin-bottom: 12px; }
+.lay-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; }
+.lay-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 6px 10px; border-radius: var(--r-ctl); background: var(--secondary); }
+.lay-list li.off .lay-name { color: var(--muted); text-decoration: line-through; }
+.lay-name { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.lay-list select { height: 2rem; padding: 4px 8px; }
+.lay-move { display: inline-flex; gap: 2px; }
+.lay-move button { padding: 2px 8px; height: 2rem; font-size: .85rem; }
+.lay-move button:disabled { opacity: .35; cursor: default; }
+.lay-actions { display: flex; justify-content: space-between; gap: 8px; }
+
+/* Link-styled button (footer) */
+button.link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; } border-radius: 0;
+button.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
