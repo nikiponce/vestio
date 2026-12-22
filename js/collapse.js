@@ -60,6 +60,7 @@
       if (isClosed) closed.push(key);
       save();
       apply(isClosed, true);
+      card.classList.remove('bump'); void card.offsetWidth; card.classList.add('bump'); // symbol effect del chevron
     });
   });
 })();

@@ -290,6 +290,31 @@ main.loading .kpis { animation: pulse 1s ease-in-out infinite; }
 .anim-refresh .kpi:nth-child(4), .anim-refresh .widgets > .card:nth-child(4) { animation-delay: .15s; }
 .anim-refresh .kpi:nth-child(5), .anim-refresh .widgets > .card:nth-child(5) { animation-delay: .2s; }
 .anim-refresh .widgets > .card:nth-child(n+6) { animation-delay: .25s; }
+/* ---- Symbol effects (estilo SF Symbols): bounce, wiggle, rotate, pulse, breathe ---- */
+@keyframes sym-bounce { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-22%) scale(1.08); } 55% { transform: translateY(0) scale(.96); } 75% { transform: translateY(-7%); } }
+@keyframes sym-wiggle { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 45% { transform: rotate(11deg); } 70% { transform: rotate(-6deg); } }
+@keyframes sym-rotate { to { transform: rotate(90deg); } }
+@keyframes sym-pulse { 0%, 100% { transform: none; opacity: 1; } 50% { transform: scale(1.14); opacity: .6; } }
+@keyframes sym-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
+button, a.button { transition: transform .15s ease-out, filter .15s, background-color .15s, color .15s; }
+/* Botones principales: solo un leve cambio de tono y un hundimiento mínimo al pulsar */
+@media (hover: hover) {
+  button:not(.icon):not(.link):not(.collapse-toggle):not(:disabled):hover, a.button:hover { filter: brightness(1.06); }
+}
+button:not(.icon):not(.link):not(.collapse-toggle):not(:disabled):active, a.button:active { transform: scale(.975); filter: none; transition-duration: .08s; }
+/* Botones con icono: cada uno con su efecto */
+button.icon { transition: transform .18s cubic-bezier(.34, 1.56, .64, 1), background-color .15s; border-radius: 8px; }
+button.icon:active { transform: scale(.86); transition-duration: .08s; }
+@media (hover: hover) {
+  button.icon:hover { background: color-mix(in srgb, var(--txt) 8%, transparent); }
+  #btn-layout:hover { transform: rotate(60deg); }
+  #btn-theme:hover { animation: sym-breathe 1s ease-in-out infinite; }
+  #btn-privacy:hover { animation: sym-wiggle .6s ease-in-out; }
+  .collapse-toggle:hover .ico { animation: sym-bounce .6s ease-out; }
+}
+#btn-layout:active { transform: rotate(90deg) scale(.9); }
+.collapse-toggle::after { transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+.card.bump .collapse-toggle::after { animation: sym-bounce .5s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
