@@ -221,6 +221,7 @@ label.check, .inline-check { cursor: pointer; user-select: none; }
 .calc-form label.check { height: 2rem; padding-bottom: 0; align-items: center; }
 
 /* Hover de tabla: fila y columna */
+tbody tr.clickable { cursor: pointer; }
 tbody tr:hover td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 td.col-hover, th.col-hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
 tbody tr:hover td.col-hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }

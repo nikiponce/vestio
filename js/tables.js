@@ -85,6 +85,11 @@ window.Tables = (function () {
     visible.forEach(row => {
       const r = tbody.insertRow();
       if (key === 'pos' && row.open === false) r.className = 'closed';
+      if (key === 'pos' && row.open !== false && window.Profitability && Profitability.select) {
+        r.classList.add('clickable');
+        r.title = 'Ver rentabilidad de esta posición';
+        r.addEventListener('click', () => Profitability.select(row.isin));
+      }
       cols.forEach(c => {
         const v = row[c.k];
         const cls = [c.left ? 'left' : '', c.sign && v != null ? (v >= 0 ? 'pos' : 'neg') : '',

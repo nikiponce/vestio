@@ -92,6 +92,20 @@
       if (k === -1) fillFromPosition(positions[0]); else recalcTrade();
     }
 
+    /** Selects an open position (e.g. from a table row click), reloads its data and scrolls to the calculator. */
+    function select(isin) {
+      const k = positions.findIndex(p => p.isin === isin);
+      if (k === -1) return false;
+      $('pos-select').value = String(k);
+      selected = isin;
+      fillFromPosition(positions[k]);
+      const card = $('pos-form').closest('.card');
+      if (card.classList.contains('is-off')) return true; // hidden on purpose from the widget configurator
+      if (card.classList.contains('collapsed')) card.querySelector('.collapse-toggle')?.click(); // unfold it
+      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return true;
+    }
+
     function init() {
       if (!$('pos-select')) return;
       $('pos-select').addEventListener('change', () => {
@@ -113,6 +127,7 @@
     }
 
     API.setPositions = setPositions;
+    API.select = select;
     API.init = init;
   }
 
