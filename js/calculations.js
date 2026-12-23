@@ -104,6 +104,18 @@
 
   const toUsd = (c) => (c === 'USDT' || c === 'USDC' ? 'USD' : c);
 
+  // Google Finance exchange codes that TradingView names differently
+  const TV_EXCHANGE = { EPA: 'EURONEXT', AMS: 'EURONEXT', EBR: 'EURONEXT', ELI: 'EURONEXT', ETR: 'XETR', FRA: 'FWB', BIT: 'MIL', LON: 'LSE', SWX: 'SIX', TYO: 'TSE', HKG: 'HKEX', TSE: 'TSX', NYSEARCA: 'AMEX', NYSEAMERICAN: 'AMEX' };
+
+  /** TradingView chart URL from the Prices ticker or, without one, the instrument key. null if it is only an ISIN or a name. */
+  function tradingViewUrl(ticker, key) {
+    const s = String(ticker || key || '').trim().toUpperCase();
+    if (!/^([A-Z]+:)?[A-Z0-9._!-]+$/.test(s) || /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(s) || s.startsWith('EFECTIVO-')) return null;
+    const [exchange, code] = s.includes(':') ? s.split(':') : ['', s];
+    const symbol = !exchange || exchange === 'CURRENCY' ? code : `${TV_EXCHANGE[exchange] || exchange}:${code}`;
+    return `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(symbol)}`;
+  }
+
   /** Rate to convert a price from `from` to `to`, taken from Prices (ticker CURRENCY:USDEUR or its inverse). null if missing. */
   function exchangeRate(prices, from, to) {
     from = toUsd(from); to = toUsd(to);
@@ -669,7 +681,7 @@
         ...p, open, totalCost: cost, realized: sales + divs, sales, dividends: divs, originCurrency: p.currency, currency: base,
         capital, fees, avgCost: open ? cost / p.quantity : 0,
         avgPrice: open ? baseCost / p.quantity : 0, // average purchase price, fees excluded
-        currentPrice, value, gain,
+        currentPrice, value, gain, ticker: pr ? pr.ticker : '',
         gainPct: gain != null && cost > 0 ? gain / cost : null,
         weightPct: null,
       };
@@ -747,7 +759,7 @@
   }
 
   const API = {
-    parseNumber, parseDate, parseType, currencyFromTicker, isSnapshot, positionsFromSnapshot,
+    parseNumber, parseDate, parseType, currencyFromTicker, tradingViewUrl, isSnapshot, positionsFromSnapshot,
     normalizeRows, normalizePrices, calculatePositions, savebackSummary, capitalSeries, valueSeries,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

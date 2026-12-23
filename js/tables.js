@@ -42,6 +42,22 @@ window.Tables = (function () {
     return c;
   }
 
+  /** Link that opens the position's chart in a new tab; it does not trigger the row click. */
+  function chartLink(row) {
+    const url = window.Calculations.tradingViewUrl(row.ticker, row.isin);
+    if (!url) return null;
+    const a = document.createElement('a');
+    a.className = 'chart-link';
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.title = 'Abrir gráfico en TradingView';
+    a.setAttribute('aria-label', `Abrir gráfico de ${row.asset} en TradingView`);
+    a.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/></svg>';
+    a.addEventListener('click', (e) => e.stopPropagation());
+    return a;
+  }
+
   function compare(col, dir) {
     return (a, b) => {
       const x = a[col], y = b[col];
@@ -94,7 +110,10 @@ window.Tables = (function () {
         const v = row[c.k];
         const cls = [c.left ? 'left' : '', c.sign && v != null ? (v >= 0 ? 'pos' : 'neg') : '',
           key === 'tx' && c.k === 'type' ? (v === 'buy' ? 'pos' : 'neg') : ''].filter(Boolean).join(' ');
-        r.appendChild(cell('td', c.f ? (v == null ? 'n/d' : c.f(v, data.fmt)) : String(v ?? ''), cls));
+        const td = cell('td', c.f ? (v == null ? 'n/d' : c.f(v, data.fmt)) : String(v ?? ''), cls);
+        const link = key === 'pos' && c.k === 'asset' ? chartLink(row) : null;
+        if (link) td.appendChild(link);
+        r.appendChild(td);
       });
     });
   }

@@ -626,3 +626,15 @@ test('positions: fees paid add up over buys and sells, also when the position is
   near(p.fees, 5);
   assert.equal(p.open, false);
 });
+
+test('TradingView chart URL from ticker or instrument key', () => {
+  const url = (s) => `https://www.tradingview.com/chart/?symbol=${s}`;
+  assert.equal(C.tradingViewUrl('NASDAQ:NOVA', 'X'), url('NASDAQ%3ANOVA'));
+  assert.equal(C.tradingViewUrl('EPA:DELTA'), url('EURONEXT%3ADELTA'));
+  assert.equal(C.tradingViewUrl('CURRENCY:BTCUSD'), url('BTCUSD'));
+  assert.equal(C.tradingViewUrl('', 'NASDAQ:NOVA'), url('NASDAQ%3ANOVA'));
+  assert.equal(C.tradingViewUrl('EUNL', 'IE00B4L5Y983'), url('EUNL'));
+  assert.equal(C.tradingViewUrl('', 'IE00B4L5Y983'), null);
+  assert.equal(C.tradingViewUrl('', 'EFECTIVO-EUR'), null);
+  assert.equal(C.tradingViewUrl('', 'ACME WORLD'), null);
+});
