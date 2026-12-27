@@ -101,6 +101,8 @@
       const diff = summary.gain + summary.partialOpen;
       $('k-gain-net').textContent = fmt.money(diff);
       colorize($('k-gain-net'), diff);
+      $('k-partial-open').textContent = fmt.money(summary.partialOpen);
+      colorize($('k-partial-open'), summary.partialOpen);
     }
 
     const sb = Calculations.savebackSummary(savebacks, positions);
