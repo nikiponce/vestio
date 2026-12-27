@@ -638,3 +638,15 @@ test('TradingView chart URL from ticker or instrument key', () => {
   assert.equal(C.tradingViewUrl('', 'EFECTIVO-EUR'), null);
   assert.equal(C.tradingViewUrl('', 'ACME WORLD'), null);
 });
+
+test('Quantfury: gains from partial sales of positions still open are kept apart', () => {
+  const n = C.normalizeRows([QF_HEADER,
+    ['2026-01-01 10:00', 1, 'Abierta', 'NVO', 'USD', 'Compra (apertura)', 10, 10, 100, 100, '', ''],
+    ['2026-01-02 10:00', 1, 'Abierta', 'NVO', 'USD', 'Venta (reducción)', 5, 14, 50, 50, 20, 20],
+    ['2026-01-01 10:00', 2, 'Cerrada', 'TEP', 'USD', 'Compra (apertura)', 10, 10, 100, 100, '', ''],
+    ['2026-01-03 10:00', 2, 'Cerrada', 'TEP', 'USD', 'Venta (cierre)', 10, 11, 100, 100, 10, 10]]);
+  const r = C.calculatePositions(n.transactions, {});
+  near(r.summary.partialOpen, 20);
+  near(r.summary.realized, 30);
+  assert.equal(C.calculatePositions(C.normalizeRows([['fecha', 'operacion', 'instrumento', 'cantidad', 'precio', 'divisa'], ['2026-01-01', 'Compra', 'X', 1, 1, 'EUR']]).transactions, {}).summary.partialOpen, null);
+});

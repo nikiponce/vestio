@@ -53,6 +53,13 @@ def header_sheet(headers):
     return sheet([(1, cells)], [22] * len(headers))
 
 
+def price_formula(n):
+    """GOOGLEFINANCE only knows a few cryptos (BTC, ETH...): if it fails or returns 0 for CURRENCY:XXXUSD, ask Coinbase."""
+    coinbase = (f'IFERROR(VALUE(REGEXEXTRACT(JOIN(",",IMPORTDATA("https://api.coinbase.com/v2/prices/"'
+                f'&REGEXEXTRACT(B{n},"^CURRENCY:(.+)USD$")&"-USD/spot")),"""amount"":""([0-9.]+)""")),"")')
+    return f'=IF(B{n}="","",LET(g,IFERROR(GOOGLEFINANCE(B{n}),0),IF(N(g)>0,g,{coinbase})))'
+
+
 def prices_sheet():
     rows = [(1, [cell(f'{col(i)}1', h, style=HEADER_STYLE) for i, h in enumerate(PRICES_HEADER)])]
     for n in range(2, PRICE_ROWS + 2):
@@ -60,7 +67,7 @@ def prices_sheet():
         if n == 2:
             cells.append(cell('A2', formula=INSTRUMENTS))
         cells.append(cell(f'B{n}', formula=f'=IF(A{n}="","",A{n})'))
-        cells.append(cell(f'C{n}', formula=f'=IF(B{n}="","",IFERROR(GOOGLEFINANCE(B{n}),""))'))
+        cells.append(cell(f'C{n}', formula=price_formula(n)))
         cells.append(cell(f'D{n}', formula=f'=IF(C{n}="","",TODAY())', style=DATE_STYLE))
         rows.append((n, cells))
     return sheet(rows, [26, 26, 16, 16])

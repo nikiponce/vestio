@@ -94,6 +94,14 @@
     colorize($('k-gain'), summary.gain);
     colorize($('k-gain-pct'), summary.gain);
     colorize($('k-realized'), summary.realized);
+    // Quantfury: latent result plus what was already gained in the partial sales of positions still open
+    const showNet = summary.partialOpen != null && summary.gain != null;
+    $('kpi-net').hidden = !showNet;
+    if (showNet) {
+      const diff = summary.gain + summary.partialOpen;
+      $('k-gain-net').textContent = fmt.money(diff);
+      colorize($('k-gain-net'), diff);
+    }
 
     const sb = Calculations.savebackSummary(savebacks, positions);
     $('saveback').hidden = !sb.count;

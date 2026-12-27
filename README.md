@@ -60,7 +60,7 @@ El botón **Descargar plantilla** (o `template/vestio-template.xlsx`) trae las p
 
 - `A2`: `={"CURRENCY:USDEUR"; UNIQUE(FILTER(Quantfury!D2:D, Quantfury!D2:D<>"")); UNIQUE(FILTER('Trade Republic'!C2:C, 'Trade Republic'!C2:C<>""))}` (el cambio USD→EUR más los instrumentos de cada pestaña, sin repetir).
 - `B`: ticker (por defecto igual que `A`; sobrescríbelo si el ticker de Google Finance es distinto, p. ej. `CURRENCY:BTCUSD`).
-- `C`: `=IFERROR(GOOGLEFINANCE(B2), "")`. `D`: fecha de hoy cuando hay precio.
+- `C`: `GOOGLEFINANCE(B2)` y, si falla o da 0, el precio de Coinbase para `CURRENCY:XXXUSD` (GOOGLEFINANCE solo conoce unas pocas cripto: BTC, ETH…; HYPE, por ejemplo, da 0). `D`: fecha de hoy cuando hay precio.
 
 Las fórmulas están en sintaxis de Google Sheets: sube el archivo a Drive y ábrelo como hoja de Google. Se regenera con `python3 scripts/build-template.py`. Para Degiro añade sus ISIN a `Precios` si quieres valorar las posiciones abiertas.
 

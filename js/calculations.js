@@ -80,7 +80,7 @@
     instrument: ['instrumento', 'ticker', 'ticker_google_finance'], isin: ['isin'], quantity: ['cantidad'], price: ['precio'],
     amount: ['importe', 'importe_divisa', 'importe_operacion'], fee: ['comision', 'comisiones'], currency: ['moneda', 'divisa'],
     usdAmount: ['importe_usd'], pnl: ['pnl_realizado_divisa'], pnlUsd: ['pnl_realizado_usd'],
-    dividend: ['dividendo_divisa'], dividendUsd: ['dividendo_usd'],
+    dividend: ['dividendo_divisa'], dividendUsd: ['dividendo_usd'], status: ['estado_posicion'],
   };
   const PRICE_ALIASES = {
     isin: ['isin'], instrument: ['instrumento', 'nombre', 'name'], ticker: ['ticker'],
@@ -429,6 +429,7 @@
       let price = parseNumber(g(r, 'price'));
       const grossAmount = Math.abs(parseNumber(g(r, 'amount')));
       const fee = parseNumber(g(r, 'fee'));
+      const status = cleanHeader(g(r, 'status'));
       if (/^dividendo/.test(cleanHeader(g(r, 'type')))) { // Quantfury: its own row with operacion = Dividendo
         let div = parseNumber(g(r, 'dividend'));
         const divUsd = parseNumber(g(r, 'dividendUsd'));
@@ -465,6 +466,7 @@
         price: price > 0 ? price : amount / q, amount, fee: isNaN(fee) ? 0 : Math.abs(fee), currency,
         grossAmount: isNaN(grossAmount) ? null : grossAmount, usdAmount: isNaN(usdAmount) ? null : Math.abs(usdAmount),
         pnlUsd: type === 'sell' && !isNaN(pnlUsd) ? pnlUsd : null,
+        posOpen: status ? status.startsWith('abierta') : null, // Quantfury: is the position still open (null = no such column)
       });
     }
     if (repaired) warnings.unshift(`${repaired} filas tenían cantidad/precio dañados por el formato numérico de la hoja; se han reconstruido a partir del importe.`);
@@ -589,6 +591,11 @@
       pos.realized += gain;
       // Quantfury gives each sale's result in USD: kept apart so a USD portfolio can use it as is
       if (t.pnlUsd != null) pos.realizedUsd += t.pnlUsd * factor; else pos.realizedNoUsd += gain;
+      // Quantfury files a partial sale of a position that is still open apart from the closed ones
+      if (t.posOpen) {
+        pos.partial += gain;
+        if (t.pnlUsd != null) pos.partialUsd += t.pnlUsd * factor; else pos.partialNoUsd += gain;
+      }
       pos.baseCost -= avgBase * q;
       pos.totalCost -= avg * q;
       pos.freeCost -= avgFree * q;
@@ -598,7 +605,7 @@
   }
 
   function newPosition(t) {
-    return { isin: t.isin, asset: t.asset, currency: t.currency, quantity: 0, totalCost: 0, baseCost: 0, freeCost: 0, fees: 0, realized: 0, realizedUsd: 0, realizedNoUsd: 0 };
+    return { isin: t.isin, asset: t.asset, currency: t.currency, quantity: 0, totalCost: 0, baseCost: 0, freeCost: 0, fees: 0, realized: 0, realizedUsd: 0, realizedNoUsd: 0, partial: 0, partialUsd: 0, partialNoUsd: 0 };
   }
 
   /**
@@ -661,6 +668,7 @@
       const divs = p.dividends || 0; // already in base currency
       // In USD base, the sheet's own pnl_realizado_usd is exact (daily rate); sales without it use the average rate
       const sales = base === 'USD' ? p.realizedUsd + p.realizedNoUsd * k : p.realized * k;
+      const partial = base === 'USD' ? p.partialUsd + p.partialNoUsd * k : p.partial * k;
       const open = p.quantity > 0;
       const pr = prices[p.isin] || prices[p.isin.split(':').pop()];
       // The price may be quoted in another currency than the position (NASDAQ stock bought in EUR)
@@ -678,7 +686,7 @@
       const gain = value != null ? value - cost : null;
       if (open && !pr) warnings.push(`Sin precio actual para ${p.asset} (${p.isin}).`);
       return {
-        ...p, open, totalCost: cost, realized: sales + divs, sales, dividends: divs, originCurrency: p.currency, currency: base,
+        ...p, open, totalCost: cost, realized: sales + divs, sales, partial, dividends: divs, originCurrency: p.currency, currency: base,
         capital, fees, avgCost: open ? cost / p.quantity : 0,
         avgPrice: open ? baseCost / p.quantity : 0, // average purchase price, fees excluded
         currentPrice, value, gain, ticker: pr ? pr.ticker : '',
@@ -704,6 +712,8 @@
         gainPct: pricedCost > 0 ? gain / pricedCost : null,
         realized: positions.reduce((s, p) => s + p.realized, 0),
         dividends: totalDividends,
+        // gains from partial sales in positions Quantfury still has open; null when the portfolio has no estado_posicion
+        partialOpen: transactions.some(t => t.posOpen != null) ? positions.reduce((s, p) => s + p.partial, 0) : null,
         currency: base, rates,
       },
     };
