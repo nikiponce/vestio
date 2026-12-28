@@ -35,9 +35,8 @@ h2 { margin: 0 0 12px; font-size: 1rem; }
 #btn-layout { margin-left: auto; }
 /* Phone: portfolio selector and icons share a row, the main button gets its own */
 #btn-connect, #btn-refresh { order: 1; flex: 1 1 100%; }
-.portfolio { flex: 1 1 0; min-width: 0; }
-.portfolio select { flex: 1; min-width: 0; }
-.portfolio { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); }
+.portfolio { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: stretch; gap: 2px; font-size: .85rem; color: var(--muted); }
+.portfolio select { min-width: 0; }
 .portfolio[hidden] { display: none; }
 .kpis[hidden] { display: none; } /* .kpis sets display:grid, which would otherwise override [hidden] */
 button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
@@ -96,12 +95,13 @@ select, input[type=date], input[type=number] { font: inherit; padding: 6px 8px; 
 /* KPI strip: a single card; the 1px gap over the line colour draws the dividers however the cells wrap.
    Phone: the first figure takes a full row and the rest go two by two. */
 .kpis { display: flex; flex-wrap: wrap; gap: 1px; overflow: hidden; background: var(--line); border: 1px solid var(--card-line); border-radius: var(--r-card); }
-.kpi { position: relative; flex: 1 1 9rem; min-width: 0; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: baseline; gap: 2px 8px; padding: 12px 14px; border: 0; border-radius: 0; background: var(--card); }
+.kpi { container-type: inline-size; flex: 1 1 9rem; min-width: 0; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: baseline; gap: 2px 8px; padding: 12px 14px; border: 0; border-radius: 0; background: var(--card); }
 .kpi:first-child { flex-basis: 100%; background: var(--accent); color: var(--on-accent); }
-.kpi strong { order: 1; font-size: 1.35rem; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
-.kpi:first-child strong { font-size: 1.9rem; }
+.kpi strong { order: 1; font-size: clamp(1.2rem, 12cqi, 1.35rem); line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi:first-child strong { font-size: clamp(1.35rem, 12cqi, 1.9rem); }
+.kpi::after { content: ''; order: 2; flex-basis: 100%; } /* line break: icon and label go under the figure and its pill */
 .kpi small { order: 2; padding: 2px 9px; border-radius: 999px; font-size: .78rem; font-weight: 600; background: color-mix(in srgb, currentColor 14%, transparent); }
-.kpi span { order: 3; display: block; flex-basis: 100%; margin-top: 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; font-weight: 500; }
+.kpi span { order: 4; display: block; flex: 1 1 0; min-width: 0; margin-top: 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; font-weight: 500; }
 
 /* Pill tabs for chart filters */
 .pills { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 14%, transparent); }
@@ -122,7 +122,7 @@ thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; 
 
 .kpi small.pos::before { content: '↗ '; }
 .kpi small.neg::before { content: '↘ '; }
-.kpi > .ico { display: none; position: absolute; top: 14px; right: 18px; width: 18px; height: 18px; opacity: .7; }
+.kpi > .ico { display: none; order: 3; align-self: flex-start; width: 14px; height: 14px; margin-top: 5px; opacity: .7; }
 .kpi:first-child span, .kpi:first-child > .ico { color: var(--on-accent); opacity: .85; }
 
 .pills { align-items: center; padding-left: 10px; }
@@ -328,14 +328,14 @@ th, td { padding: 7px 8px; }
   .actions { width: auto; }
   #btn-layout { margin-left: 0; }
   #btn-connect, #btn-refresh { order: 0; flex: none; }
-  .portfolio { flex: none; }
+  .portfolio { flex: none; flex-direction: row; align-items: center; gap: 6px; }
   h1 { font-size: 1.6rem; }
   main { padding: 0 24px 32px; gap: 16px; }
   .widgets { gap: 16px; }
   .foot { padding: 8px 24px 28px; text-align: left; }
   .card { padding: 18px 20px; }
   .kpi, .kpi:first-child { flex: 1 1 11.875rem; padding: 18px 22px; }
-  .kpi strong, .kpi:first-child strong { font-size: 1.9rem; }
+  .kpi strong, .kpi:first-child strong { font-size: clamp(1.35rem, 12cqi, 1.9rem); }
   .kpi > .ico { display: block; }
   .calc-kpis .kpi { flex-basis: 9rem; padding: 8px 18px; }
   .calc-kpis .kpi strong { font-size: 1.25rem; }
