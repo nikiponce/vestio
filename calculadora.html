@@ -18,12 +18,12 @@
   input:focus-visible, button:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
   input.bad { border-color:var(--neg); }
   button { font:inherit; cursor:pointer; border:1px solid var(--line); background:transparent; color:var(--txt); border-radius:6px; padding:5px 10px; }
-  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px 10px; align-items:end; }
+  .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 10px; align-items:end; }
   .taxf { display:flex; gap:4px; align-items:end; } .taxf label { flex:1; min-width:0; } .taxf button { padding:5px 7px; font-size:.75rem; }
   .hint { color:var(--muted); font-size:.72rem; margin:6px 0 0; }
   .msgs { display:grid; gap:4px; } .msgs:empty { display:none; }
   .msg { background:var(--warnbg); color:var(--warn); border-radius:6px; padding:5px 9px; font-size:.8rem; }
-  dl { margin:0; display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  dl { margin:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
   dl > div { background:var(--card); padding:6px 9px; }
   dt { color:var(--muted); font-size:.7rem; } dd { margin:0; font-size:1rem; font-weight:650; font-variant-numeric:tabular-nums; }
   dl > div.big dd { font-size:1.2rem; }
@@ -32,7 +32,8 @@
   table { width:100%; border-collapse:collapse; margin-top:4px; font-size:.8rem; font-variant-numeric:tabular-nums; }
   th, td { text-align:right; padding:3px 6px; border-bottom:1px solid var(--line); } th:first-child, td:first-child { text-align:left; }
   th { color:var(--muted); font-weight:500; }
-  @media (max-width:520px) { .grid, dl { grid-template-columns:repeat(2,1fr); } }
+  @media (pointer:coarse) { button, input { min-height:2.75rem; } input { font-size:1rem; } summary { padding:.75rem 0; } }
+  @media (min-width:33rem) { .grid, dl { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 </style>
 </head>
 <body>

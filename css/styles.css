@@ -1,4 +1,6 @@
-/* Tokens from docs/desing.md (Charcoal Vermilion). Cards: flat, no shadow; light = hairline border, dark = surface shift only. */
+/* Mobile-first: the base rules are the phone layout; wider screens only add to it with min-width queries
+   (48rem = tablet, 1100px = desktop, both at the end of this file). Touch sizing keys off pointer: coarse.
+   Tokens from docs/desing.md (Charcoal Vermilion). Cards: flat, no shadow; light = hairline border, dark = surface shift only. */
 :root {
   --bg: #FAF8F5; --card: #FFFFFF; --txt: #1A1916; --muted: #6A6458; --line: #E0DBD2; --secondary: #F2EDE7;
   --accent: #C94422; --on-accent: #FFFFFF; --brand-dark: #8B2E14;
@@ -25,11 +27,16 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--txt); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-.top { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding: 16px 24px; }
-h1 { margin: 0; font-size: 1.4rem; }
+.top { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding: 12px; }
+h1 { margin: 0; }
 h2 { margin: 0 0 12px; font-size: 1rem; }
 .sub { margin: 2px 0 0; color: var(--muted); font-size: .85rem; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+#btn-layout { margin-left: auto; }
+/* Phone: portfolio selector and icons share a row, the main button gets its own */
+#btn-connect, #btn-refresh { order: 1; flex: 1 1 100%; }
+.portfolio { flex: 1 1 0; min-width: 0; }
+.portfolio select { flex: 1; min-width: 0; }
 .portfolio { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); }
 .portfolio[hidden] { display: none; }
 .kpis[hidden] { display: none; } /* .kpis sets display:grid, which would otherwise override [hidden] */
@@ -41,7 +48,7 @@ button.icon { padding: 6px; border: 0; background: transparent; color: var(--txt
 button.icon:disabled { opacity: 1; }
 a.button:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, th button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button:disabled { opacity: .6; cursor: wait; }
-main { padding: 0 24px 32px; display: grid; gap: 16px; }
+main { padding: 0 12px 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .notices { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 10px; padding: 10px 14px; font-size: .88rem; }
 .notices ul { margin: 4px 0 0; padding-left: 18px; }
 .notices details { margin-top: 6px; }
@@ -50,14 +57,8 @@ main { padding: 0 24px 32px; display: grid; gap: 16px; }
 .inline-check { display: inline-flex; gap: 6px; align-items: center; margin: 0 0 8px; font-size: .85rem; color: var(--muted); }
 tr.closed td { color: var(--muted); }
 .notices.error { border-color: var(--neg); }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .kpi, .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-.kpi span { display: block; color: var(--muted); font-size: .8rem; }
-.kpi strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
-.kpi small { margin-left: 8px; font-weight: 600; }
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.wide { grid-column: 1 / -1; }
-.chart { position: relative; height: 280px; }
+.chart { position: relative; height: 240px; }
 .pos { color: var(--pos); } .neg { color: var(--neg); }
 /* Own scroll area: the header stays fixed inside the table (sticky does not work against the window with overflow-x) */
 .table-wrap { overflow: auto; max-height: min(70vh, 640px); }
@@ -70,7 +71,7 @@ th[aria-sort] button { color: var(--txt); }
 tfoot td { font-weight: 600; }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 10px; }
 .filters label.check { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--txt); padding-bottom: 6px; }
-.filters label { display: grid; gap: 2px; font-size: .78rem; color: var(--muted); }
+.filters label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: .78rem; color: var(--muted); }
 select, input[type=date], input[type=number] { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--txt); }
 .pagination { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-top: 10px; font-size: .85rem; color: var(--muted); }
 .pagination label { display: flex; align-items: center; gap: 6px; }
@@ -79,7 +80,6 @@ select, input[type=date], input[type=number] { font: inherit; padding: 6px 8px; 
 .p-buttons button:disabled { cursor: not-allowed; }
 .empty { color: var(--muted); text-align: center; padding: 18px; }
 .note { color: var(--muted); font-size: .8rem; margin: 0; }
-@media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .chart { height: 240px; } }
 
 .card h2 { margin: 0; }
 .card-body { margin-top: 12px; }
@@ -90,18 +90,18 @@ select, input[type=date], input[type=number] { font: inherit; padding: 6px 8px; 
 
 /* ---- Dashboard look (reference: Star Admin) ---- */
 .kpi, .card { border-radius: 6px; }
-.card { box-shadow: var(--shadow); padding: 18px 20px; }
+.card { box-shadow: var(--shadow); padding: 14px; }
 .card h2, .card .collapse-toggle { font-size: .95rem; font-weight: 500; }
 
-/* KPI strip: a single card, figures separated by dividers */
-.kpis { gap: 0; background: var(--card); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow); padding: 6px 0; }
-.kpi { background: none; border: 0; border-radius: 0; padding: 12px 22px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; border-left: 1px solid var(--line); }
-.kpi:first-child { border-left: 0; }
-.kpi strong { order: 1; font-size: 1.6rem; font-weight: 600; letter-spacing: -.01em; }
-.kpi small { order: 2; margin-left: 10px; }
-.kpi span { order: 3; flex-basis: 100%; color: var(--accent); font-weight: 500; font-size: .9rem; }
-/* Delta pill */
-.kpi small { padding: 2px 9px; border-radius: 999px; font-size: .78rem; background: color-mix(in srgb, currentColor 14%, transparent); }
+/* KPI strip: a single card; the 1px gap over the line colour draws the dividers however the cells wrap.
+   Phone: the first figure takes a full row and the rest go two by two. */
+.kpis { display: flex; flex-wrap: wrap; gap: 1px; overflow: hidden; background: var(--line); border: 1px solid var(--card-line); border-radius: var(--r-card); }
+.kpi { position: relative; flex: 1 1 9rem; min-width: 0; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: baseline; gap: 2px 8px; padding: 12px 14px; border: 0; border-radius: 0; background: var(--card); }
+.kpi:first-child { flex-basis: 100%; background: var(--accent); color: var(--on-accent); }
+.kpi strong { order: 1; font-size: 1.35rem; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi:first-child strong { font-size: 1.9rem; }
+.kpi small { order: 2; padding: 2px 9px; border-radius: 999px; font-size: .78rem; font-weight: 600; background: color-mix(in srgb, currentColor 14%, transparent); }
+.kpi span { order: 3; display: block; flex-basis: 100%; margin-top: 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; font-weight: 500; }
 
 /* Pill tabs for chart filters */
 .pills { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 14%, transparent); }
@@ -112,18 +112,6 @@ select, input[type=date], input[type=number] { font: inherit; padding: 6px 8px; 
 /* Tables: softer header */
 thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; }
 
-/* Wide screens: tables get the full width; widgets live in the .widgets grid (see js/layout.js). */
-@media (min-width: 1100px) {
-  main { grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; }
-  main > * { grid-column: 1 / -1; }
-  .chart { height: 340px; }
-}
-@media (max-width: 760px) {
-  .kpi { border-left: 0; border-top: 1px solid var(--line); flex-basis: 100%; }
-  .kpi:first-child { border-top: 0; }
-  .card { padding: 14px; }
-}
-
 /* ---- Minimal pass: one accent, outline icons, quiet footer link ---- */
 .ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
 .card h2 { display: flex; align-items: center; }
@@ -132,17 +120,16 @@ thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; 
 .collapse-toggle::after { content: '▾'; margin-left: auto; color: var(--muted); transition: transform .15s; }
 .card.collapsed .collapse-toggle::after { transform: rotate(-90deg); }
 
-.kpi { position: relative; }
-.kpi > .ico { position: absolute; top: 14px; right: 18px; width: 18px; height: 18px; opacity: .7; }
-.kpi span { color: var(--muted); font-weight: 400; }
 .kpi small.pos::before { content: '↗ '; }
 .kpi small.neg::before { content: '↘ '; }
+.kpi > .ico { display: none; position: absolute; top: 14px; right: 18px; width: 18px; height: 18px; opacity: .7; }
+.kpi:first-child span, .kpi:first-child > .ico { color: var(--on-accent); opacity: .85; }
 
 .pills { align-items: center; padding-left: 10px; }
 .pills > .ico { width: 14px; height: 14px; margin-right: 4px; }
 .pills button[aria-pressed="true"] { background: var(--txt); color: var(--card); box-shadow: none; }
 
-.foot { color: var(--muted); padding: 8px 24px 28px; text-align: center; font-size: .82rem; }
+.foot { color: var(--muted); padding: 8px 12px 24px; text-align: center; font-size: .82rem; }
 a.link, button.link { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
 a.link:hover, button.link:hover { color: var(--txt); text-decoration-color: currentColor; }
 a.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
@@ -151,21 +138,13 @@ a.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; bo
 /* ---- Design kit: Charcoal Vermilion ---- */
 body { font-family: var(--font-body); font-size: .9375rem; line-height: 1.5; }
 h1, h2, .kpi strong { font-family: var(--font-heading); font-weight: 700; letter-spacing: -.025em; }
-h1 { font-size: 1.6rem; line-height: 1.15; }
+h1 { font-size: 1.35rem; line-height: 1.15; }
 .card h2, .card .collapse-toggle { font-size: 1rem; font-weight: 700; }
 
 /* Flat surfaces: depth from surface color, never from shadows */
 .card, .kpis { border: 1px solid var(--card-line); box-shadow: none; border-radius: var(--r-card); }
 button, select, input[type=date], a.button { border-radius: var(--r-ctl); }
 select, input[type=date], input[type=number] { background: var(--secondary); }
-
-/* KPI strip: oversized numeral with a small uppercase label beneath; first cell is the single vermilion feature block */
-.kpis { padding: 0; overflow: hidden; }
-.kpi { padding: 18px 22px; }
-.kpi strong { font-size: 1.9rem; line-height: 1.1; }
-.kpi span { text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; font-weight: 500; margin-top: 4px; }
-.kpi:first-child { background: var(--accent); color: var(--on-accent); }
-.kpi:first-child span, .kpi:first-child > .ico { color: var(--on-accent); opacity: .85; }
 
 /* Chips */
 .pills button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
@@ -176,7 +155,6 @@ thead th { text-transform: none; letter-spacing: 0; font-size: .8125rem; }
 
 /* Strict left alignment */
 .foot { text-align: left; }
-@media (max-width: 760px) { .kpi:first-child { border-top: 0; } }
 
 /* Checkboxes: input-style control (hairline border, sm radius, ring on focus); checked = filled accent with a check mark.
    The chart toggles fill with their series color, so they double as the legend. */
@@ -200,25 +178,28 @@ label.check, .inline-check { cursor: pointer; user-select: none; }
 .filters label.check { gap: 8px; color: var(--txt); font-size: .875rem; }
 
 /* ---- Profitability calculator ---- */
-.calc-form input[type=number] { width: 9.5rem; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--txt); }
+.calc-form input[type=number] { font: inherit; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--txt); }
 .calc-kpis { margin-bottom: 14px; }
-.calc-form input[type=date] { width: 9.5rem; }
 .calc-form input[readonly], .calc-form input:disabled { background: var(--secondary); color: var(--muted); }
-.calc-form select { max-width: 16rem; }
 
 /* Rentabilidad de una posición: layout compacto (mismos tokens, radio de botón 0.5rem y borde 1px) */
 .calc-form { gap: 8px 10px; margin-bottom: 8px; }
-.calc-form input[type=number], .calc-form input[type=date] { width: 8rem; padding: 4px 8px; }
+.calc-form input[type=number], .calc-form input[type=date] { padding: 4px 8px; }
 .calc-form select { padding: 4px 8px; }
 .calc-form button { padding: 4px 10px; font-size: .8rem; }
-.calc-kpis { margin-bottom: 0; padding: 2px 0; }
-.calc-kpis .kpi { padding: 8px 18px; }
+.calc-kpis { margin-bottom: 0; }
+.calc-kpis .kpi { padding: 8px 14px; }
 .calc-kpis .kpi strong { font-size: 1.25rem; }
 .calc-kpis .kpi span { font-size: .8rem; }
 /* Alinear checkbox y botón con la línea de los inputs (misma altura, pegados abajo) */
 .calc-form { align-items: end; }
 .calc-form input, .calc-form select, .calc-form button { box-sizing: border-box; height: 2rem; }
 .calc-form label.check { height: 2rem; padding-bottom: 0; align-items: center; }
+
+/* Filters and calculator: two equal columns on a phone, a wrapping row from tablet up */
+#filters, .calc-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#filters :is(input, select), .calc-form :is(input, select) { width: 100%; min-width: 0; }
+.calc-form label:first-child, #pos-reset { grid-column: 1 / -1; }
 
 /* Hover de tabla: fila y columna */
 tbody tr.clickable { cursor: pointer; }
@@ -229,9 +210,8 @@ tbody tr:hover td.col-hover { background: color-mix(in srgb, var(--accent) 16%, 
 thead th.col-hover { background: color-mix(in srgb, var(--accent) 5%, var(--card)); }
 
 /* Currency converter widget: flat card, secondary-surface controls, result as the vermilion feature block */
-.currency { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
-.currency label { display: grid; gap: 2px; font-size: .78rem; color: var(--muted); }
-.currency label.wide { grid-column: 1 / -1; }
+.currency { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.currency label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: .78rem; color: var(--muted); }
 .currency input { font: inherit; width: 100%; min-width: 0; height: 2rem; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--secondary); color: var(--txt); font-variant-numeric: tabular-nums; }
 .currency input::placeholder { color: var(--muted); }
 .currency input.bad { border-color: var(--neg); }
@@ -244,12 +224,8 @@ thead th.col-hover { background: color-mix(in srgb, var(--accent) 5%, var(--card
 #cv-msg:empty { display: none; }
 
 /* Widget grid: 12 columns, each card spans --span (set by js/layout.js); one column on narrow screens */
-.widgets { display: grid; gap: 16px; align-items: start; }
+.widgets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
 .widgets > .card.is-off { display: none; }
-@media (min-width: 1100px) {
-  .widgets { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  .widgets > .card { grid-column: span var(--span, 12); }
-}
 
 /* Widget configurator dialog */
 #layout-dialog { width: min(34rem, calc(100vw - 32px)); padding: 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); color: var(--txt); }
@@ -260,7 +236,7 @@ thead th.col-hover { background: color-mix(in srgb, var(--accent) 5%, var(--card
 .lay-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 6px 10px; border-radius: var(--r-ctl); background: var(--secondary); }
 .lay-list li.off .lay-name { color: var(--muted); text-decoration: line-through; }
 .lay-name { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.lay-list select { height: 2rem; padding: 4px 8px; }
+.lay-list select { display: none; height: 2rem; padding: 4px 8px; } /* card widths only matter on the 12-column desktop grid */
 .lay-move { display: inline-flex; gap: 2px; }
 .lay-move button { padding: 2px 8px; height: 2rem; font-size: .85rem; }
 .lay-move button:disabled { opacity: .35; cursor: default; }
@@ -326,3 +302,57 @@ button.icon:active { transform: scale(.86); transition-duration: .08s; }
 .chart-link:hover .ico { color: var(--accent); }
 .chart-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .kpi[hidden] { display: none; } /* .kpi sets display:flex, which would otherwise override [hidden] */
+
+/* ---- Tables: the first column stays put while the rest scrolls sideways ---- */
+.table-wrap th:first-child, .table-wrap td:first-child:not(.empty) { position: sticky; left: 0; background: var(--card); }
+.table-wrap td:first-child { z-index: 1; }
+.table-wrap thead th:first-child { z-index: 2; }
+.table-wrap tbody tr:hover td:first-child { background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+#t-pos th:first-child, #t-pos td:first-child { white-space: normal; min-width: 8.5rem; }
+th, td { padding: 7px 8px; }
+
+/* ---- Touch: 44px targets, and 16px fields so iOS does not zoom on focus ---- */
+@media (pointer: coarse) {
+  button:not(.link):not(.collapse-toggle), a.button, select, input:not([type=checkbox]) { min-height: 2.75rem; }
+  .calc-form :is(input, select, button, label.check), .currency :is(input, button), .lay-list select, .lay-move button { height: 2.75rem; }
+  select, input:not([type=checkbox]) { font-size: 1rem !important; }
+  button.icon, .p-buttons button, .lay-move button { min-width: 2.75rem; }
+  .pills button { padding-inline: 10px; }
+  label.check, .inline-check, .lay-name, .collapse-toggle { min-height: 2.75rem; }
+  .chart-link { padding: 12px; margin: -10px 0 -10px 0; }
+}
+
+/* ---- Tablet and up ---- */
+@media (min-width: 48rem) {
+  .top { padding: 16px 24px; }
+  .actions { width: auto; }
+  #btn-layout { margin-left: 0; }
+  #btn-connect, #btn-refresh { order: 0; flex: none; }
+  .portfolio { flex: none; }
+  h1 { font-size: 1.6rem; }
+  main { padding: 0 24px 32px; gap: 16px; }
+  .widgets { gap: 16px; }
+  .foot { padding: 8px 24px 28px; text-align: left; }
+  .card { padding: 18px 20px; }
+  .kpi, .kpi:first-child { flex: 1 1 11.875rem; padding: 18px 22px; }
+  .kpi strong, .kpi:first-child strong { font-size: 1.9rem; }
+  .kpi > .ico { display: block; }
+  .calc-kpis .kpi { flex-basis: 9rem; padding: 8px 18px; }
+  .calc-kpis .kpi strong { font-size: 1.25rem; }
+  #filters, .calc-form { display: flex; }
+  #filters :is(input, select) { width: auto; }
+  .calc-form :is(input[type=number], input[type=date]) { width: 8rem; }
+  .calc-form select { width: auto; max-width: 16rem; }
+  th, td { padding: 7px 10px; }
+  #t-pos th:first-child, #t-pos td:first-child { white-space: nowrap; }
+}
+
+/* ---- Desktop: 12-column widget grid ---- */
+@media (min-width: 1100px) {
+  main { grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; }
+  main > * { grid-column: 1 / -1; }
+  .chart { height: 340px; }
+  .widgets { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .widgets > .card { grid-column: span var(--span, 12); }
+  .lay-list select { display: block; }
+}
