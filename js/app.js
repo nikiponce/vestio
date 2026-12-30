@@ -104,6 +104,14 @@
       $('k-partial-open').textContent = fmt.money(summary.partialOpen);
       colorize($('k-partial-open'), summary.partialOpen);
     }
+    // Other portfolios: latent plus realized (dividends included), the figure the Trade Republic app shows
+    const showTotal = !showNet && summary.gain != null && summary.realized != null;
+    $('kpi-total').hidden = !showTotal;
+    if (showTotal) {
+      const total = summary.gain + summary.realized;
+      $('k-total').textContent = fmt.money(total);
+      colorize($('k-total'), total);
+    }
 
     const sb = Calculations.savebackSummary(savebacks, positions);
     $('saveback').hidden = !sb.count;
